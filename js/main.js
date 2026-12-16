@@ -1,5 +1,5 @@
 import { parseArxivIds, absUrl, pdfUrl } from './parse.js';
-import { fetchPaper, checkPaper, arxivEntries } from './sources.js';
+import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js';
 import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js';
 
 // The three lists. To add a list, add it here and a <section> in index.html.
@@ -64,31 +64,61 @@ function update(id, fields) {
 }
 const move = (id, status) => update(id, { status, moved: Date.now() });
 
+function addPaper(id, meta) {
+  const now = Date.now();
+  lib.papers[id] = { id, ...meta, status: 'toread', notes: '', alerts: [], added: now, moved: now, updated: now };
+  loading.delete(id);
+  message(`Added: ${meta.title}`);
+  persist();
+}
+
 async function addFromText(text) {
   const ids = parseArxivIds(text);
   if (!ids.length) { message('No arXiv link or ID found in that text.', true); return; }
-  for (const { id, version } of ids) {
-    const old = lib.papers[id];
-    if (old && !old.deleted) { message(`Already saved (${LABEL[old.status]}): ${old.title}`); continue; }
-    if (loading.has(id)) continue;
-    loading.add(id); render();
-    try {
-      const meta = await fetchPaper(id, settings.relay);
-      if (meta.version == null) meta.version = version;
-      const now = Date.now();
-      lib.papers[id] = { id, ...meta, status: 'toread', notes: '', alerts: [], added: now, moved: now, updated: now };
-      message(`Added: ${meta.title}`);
-    } catch (e) {
-      message(`Could not fetch ${id}: ${e.message}`, true);
+  const todo = [];
+  for (const t of ids) {
+    const old = lib.papers[t.id];
+    if (old && !old.deleted) message(`Already saved (${LABEL[old.status]}): ${old.title}`);
+    else if (!loading.has(t.id)) todo.push(t);
+  }
+  if (!todo.length) return;
+  todo.forEach(t => loading.add(t.id));
+  render();
+
+  // One arXiv request for all pasted papers; it can take a while, so meanwhile
+  // INSPIRE's data (usually there in a second) puts the papers on the board.
+  const arxiv = arxivEntries(todo.map(t => t.id), settings.relay).catch(e => {
+    message(`arXiv didn't answer (${e.name === 'TimeoutError' ? 'too slow' : e.message}); using INSPIRE's data for now.`, true);
+    return new Map();
+  });
+  const added = new Set();
+  await Promise.all(todo.map(async ({ id, version }) => {
+    const ins = await fromInspire(id).catch(() => null);
+    if (ins && loading.has(id)) { addPaper(id, { ...ins, version }); added.add(id); }
+  }));
+
+  const ax = await arxiv;
+  for (const { id, version } of todo) {
+    const a = ax.get(id), cur = lib.papers[id];
+    if (a && added.has(id) && cur && !cur.deleted) {
+      // Keep the user's status/notes and INSPIRE's journal etc.; take arXiv's text and version.
+      lib.papers[id] = { ...cur, ...a, ...inspireExtras(cur), updated: Date.now() };
+      persist();
+    } else if (a && !added.has(id)) {
+      addPaper(id, a);
+    } else if (!added.has(id)) {
+      try { addPaper(id, { ...(await fromSemanticScholar(id)), version }); }
+      catch { message(`Could not find ${id} on arXiv, INSPIRE or Semantic Scholar.`, true); }
     }
     loading.delete(id);
-    persist();
   }
+  render();
 }
 
 // Re-check papers for news; returns how many have new alerts.
 async function checkPapers(list) {
   let entries = new Map();
+  if (settings.relay) $('#check-updates').textContent = 'Asking arXiv (can take a minute)…';
   try { entries = await arxivEntries(list.map(p => p.id), settings.relay); }
   catch (e) { message(`arXiv relay: ${e.message}`, true); }
   let found = 0, n = 0;

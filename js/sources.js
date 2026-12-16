@@ -76,17 +76,21 @@ function parseEntry(entry) {
   };
 }
 
-// Map id -> metadata for many papers at once. arXiv asks for at most one
-// API call every 3 seconds, hence batches of 100 with a pause in between.
+// Map id -> metadata for many papers at once (the relay takes up to 40 per
+// call; a short pause between calls keeps the load on arXiv low).
 export async function arxivEntries(ids, relay) {
   const out = new Map();
   if (!relay || !ids.length) return out;
-  for (let i = 0; i < ids.length; i += 100) {
+  for (let i = 0; i < ids.length; i += 40) {
     if (i) await sleep(3000);
-    const chunk = ids.slice(i, i + 100);
-    // arXiv's API can be slow; give up after 40 s (INSPIRE still answers).
-    const r = await fetch(`${relay.replace(/\/+$/, '')}/?max_results=${chunk.length}&id_list=${chunk.join(',')}`,
-                          { signal: AbortSignal.timeout(40000) });
+    const chunk = ids.slice(i, i + 40);
+    const url = `${relay.replace(/\/+$/, '')}/?max_results=${chunk.length}&id_list=${chunk.join(',')}`;
+    // If arXiv says "busy" (429/503), wait 5 s and try once more.
+    let r = await fetch(url, { signal: AbortSignal.timeout(90000) });
+    if (r.status === 429 || r.status === 503) {
+      await sleep(5000);
+      r = await fetch(url, { signal: AbortSignal.timeout(90000) });
+    }
     if (!r.ok) throw new Error(`arXiv relay answered ${r.status}`);
     const xml = new DOMParser().parseFromString(await r.text(), 'application/xml');
     for (const e of xml.querySelectorAll('entry')) {
@@ -96,8 +100,6 @@ export async function arxivEntries(ids, relay) {
   }
   return out;
 }
-
-export const fromArxivRelay = async (id, relay) => (await arxivEntries([id], relay)).get(id) || null;
 
 // ---------- Semantic Scholar ----------
 
@@ -118,34 +120,11 @@ export async function fromSemanticScholar(id) {
 // ---------- combining sources ----------
 
 // What INSPIRE adds on top of arXiv's data.
-const inspireExtras = ins => ({ journal: ins.journal, doi: ins.doi, citations: ins.citations, inspireId: ins.inspireId });
+export const inspireExtras = p => ({ journal: p.journal, doi: p.doi, citations: p.citations, inspireId: p.inspireId });
 
-// Fetch a new paper.
-//   With a relay: arXiv (always up to date, has versions) + INSPIRE extras if INSPIRE has it.
-//   Without:      INSPIRE.
-//   Last resort:  Semantic Scholar.
-export async function fetchPaper(id, relay) {
-  const errors = [];
-  const attempt = async (name, f) => {
-    try {
-      const p = await f();
-      if (!p) errors.push(`not found on ${name}`);
-      return p;
-    } catch (e) {
-      errors.push(e instanceof TypeError || e.name === 'TimeoutError' ? `${name} unreachable or busy` : e.message);
-      return null;
-    }
-  };
-  const [ax, ins] = await Promise.all([
-    relay ? attempt('arXiv', () => fromArxivRelay(id, relay)) : null,
-    attempt('INSPIRE', () => fromInspire(id)),
-  ]);
-  if (ax) return ins ? { ...ax, ...inspireExtras(ins) } : ax;
-  if (ins) return ins;
-  const s2 = await attempt('Semantic Scholar', () => fromSemanticScholar(id));
-  if (s2) return s2;
-  throw new Error(errors.join('; '));
-}
+// Adding papers (see addPapers in main.js): INSPIRE first so the paper shows up
+// at once, then arXiv's data (current title/abstract, version) replaces INSPIRE's
+// when it arrives; Semantic Scholar only if neither knows the paper.
 
 // Re-fetch a saved paper and describe what changed since it was saved.
 // `entries` is the Map from arxivEntries (empty without a relay).

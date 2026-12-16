@@ -1,7 +1,9 @@
 # arXiv relay (recommended)
 
-arXiv doesn't let web pages read its API directly, so this tiny relay passes
-requests on. With it set in **Settings → arXiv relay**:
+arXiv doesn't let web pages read its data directly, so this tiny relay
+fetches it. It reads arXiv's normal abstract pages (`arxiv.org/abs/…`), which
+are cached and fast, rather than arXiv's API, which throttles requests from
+Cloudflare heavily. With it set in **Settings → arXiv relay**:
 
 - new papers are fetched from **arXiv itself**, so papers posted today work
   (INSPIRE can lag a day or more); INSPIRE still adds journal, DOI and
@@ -20,8 +22,9 @@ Cloudflare's free plan (100,000 requests/day) is far more than enough.
    name it e.g. `arxiv-relay`, **Deploy**.
 3. **Edit code**, replace everything with the contents of `arxiv-relay.js`,
    **Deploy**.
-4. Copy the worker's address (like `https://arxiv-relay.yourname.workers.dev`)
-   into the app's **Settings → arXiv relay**, on each device.
+4. Put the worker's address (like `https://arxiv-relay.yourname.workers.dev`)
+   into `js/config.js` and push, so every device uses it. (Settings → arXiv
+   relay overrides it in one browser.)
 
 Check it works: opening
 `https://arxiv-relay.yourname.workers.dev/?id_list=hep-th/9711200`
@@ -32,8 +35,11 @@ Papers added before you set the relay have no saved version number; press
 
 ## Good to know
 
-- arXiv's API is sometimes slow (10–20 s) or briefly refuses requests (error
-  429). The app then falls back to INSPIRE for that paper, so adding still
-  works; at worst the version is filled in at the next update check.
-- "Check for updates" asks arXiv about up to 100 papers per request, with a
-  3-second pause between requests, as arXiv asks of API users.
+- New papers appear at once with INSPIRE's data; arXiv's data (usually a
+  second later) replaces it. If the relay doesn't answer, INSPIRE's data
+  stays and the version is filled in at the next "Check for updates".
+- The relay takes up to 40 papers per call (Cloudflare's free plan allows 50
+  outgoing requests per call); the app sends larger lists in batches of 40
+  with a 3-second pause.
+- Abstract pages are cached by arXiv for up to an hour, so a version posted
+  in the last hour may show up at the following check.

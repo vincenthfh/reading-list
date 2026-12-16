@@ -38,8 +38,9 @@ Plain HTML/CSS/JavaScript: no build step, no frameworks, no paid services.
 
 ### 2. Set up the arXiv relay
 
-Follow `worker/README.md` (free Cloudflare account, about 5 minutes).
-The app works without it, but then relies on INSPIRE, which lags behind arXiv.
+Done: the relay runs at `https://arxiv-relay.woshihfh.workers.dev` and its
+address is built into the app (`js/config.js`). To set up a new one, follow
+`worker/README.md`.
 
 ### 3. Make a private repository for your list
 
@@ -63,8 +64,6 @@ change (each save is a commit, so you also get a full history for free).
 
 Open the app's address and enter the same settings (same token or a new one).
 The token is stored only in that browser.
-
-Also enter the arXiv relay address there.
 
 Papers you add before entering settings stay in that browser and are merged
 into the GitHub copy the first time it syncs.
@@ -106,7 +105,7 @@ minute or two.
 
 ## Outside services used (all free, no account except GitHub)
 
-- **arXiv API** — paper metadata and versions, through your relay.
+- **arXiv** — paper metadata and versions (abstract pages, through your relay).
 - **INSPIRE** (inspirehep.net) — journal, DOI, citations; main source if there's no relay.
 - **Semantic Scholar** — last-resort fallback.
 - **jsDelivr** — serves KaTeX for maths rendering. If it's unreachable, the

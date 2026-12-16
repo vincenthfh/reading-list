@@ -5,6 +5,8 @@
 //   { "format": 1, "papers": { "<arxiv id>": { id, title, authors, ..., status, notes, updated } } }
 // A deleted paper stays as { id, deleted: true, updated } so the deletion syncs too.
 
+import { DEFAULT_RELAY } from './config.js';
+
 const LS_LIB = 'arl.library';
 const LS_CFG = 'arl.settings';
 
@@ -17,8 +19,9 @@ export function loadLocal() {
 export const saveLocal = lib => localStorage.setItem(LS_LIB, JSON.stringify(lib));
 
 export function loadSettings() {
-  try { return { path: 'library.json', ...JSON.parse(localStorage.getItem(LS_CFG)) }; }
-  catch { return { path: 'library.json' }; }
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(LS_CFG)) || {}; } catch {}
+  return { ...s, path: s.path || 'library.json', relay: s.relay || DEFAULT_RELAY };
 }
 export const saveSettings = s => localStorage.setItem(LS_CFG, JSON.stringify(s));
 
