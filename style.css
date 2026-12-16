@@ -25,13 +25,15 @@ input, textarea, select {
   background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px;
 }
 
-header { display: flex; gap: 10px; align-items: center; padding: 12px 18px; flex-wrap: wrap; }
+header { display: flex; gap: 10px; align-items: center; padding: 12px 18px; flex-wrap: nowrap; }
 header h1 { font-size: 18px; margin: 0 8px 0 0; }
 #search { flex: 0 1 340px; min-width: 160px; }
 #check-updates { margin-left: auto; }
 .chip { background: var(--alert-bg); border-color: var(--alert-line); font-size: 13px; padding: 3px 10px; }
 .chip[aria-pressed="true"] { font-weight: 600; }
-.sync { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.sync { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+header > * { flex-shrink: 0; }
+header > .sync, header > #search { flex-shrink: 1; }
 .sync.error { color: var(--accent); }
 
 #add-form { display: flex; gap: 6px; margin: 0 0 10px; }
@@ -99,5 +101,6 @@ fieldset label.button { display: inline-block; color: var(--text); margin: 0 0 0
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
 
 @media (max-width: 800px) {
+  header { flex-wrap: wrap; }
   #board { grid-template-columns: 1fr; }
 }
