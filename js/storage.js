@@ -7,7 +7,7 @@
 // (notes are merged on their own, see merge()). A deleted paper stays as
 // { id, deleted: true, updated } so the deletion syncs too.
 
-import { DEFAULT_RELAY, DEFAULT_OWNER, DEFAULT_REPO } from './config.js?v=20261216151528';
+import { DEFAULT_RELAY, DEFAULT_OWNER, DEFAULT_REPO } from './config.js?v=20261216151904';
 
 const LS_LIB = 'arl.library'; // where versions before IndexedDB kept the list
 const LS_CFG = 'arl.settings';
@@ -24,7 +24,11 @@ function db() {
   dbPromise ||= new Promise((resolve, reject) => {
     const r = indexedDB.open('arxiv-reading-list', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
-    r.onsuccess = () => resolve(r.result);
+    r.onsuccess = () => {
+      // let another tab upgrade or clear the database; reopen on next use
+      r.result.onversionchange = () => { r.result.close(); dbPromise = null; };
+      resolve(r.result);
+    };
     r.onerror = () => reject(r.error);
   });
   return dbPromise;

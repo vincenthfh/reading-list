@@ -1,6 +1,6 @@
-import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216151528';
-import { fromInspire, fromInspireMany, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216151528';
-import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, emptyLibrary, stamp, GitHubStore } from './storage.js?v=20261216151528';
+import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216151904';
+import { fromInspire, fromInspireMany, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216151904';
+import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, emptyLibrary, stamp, GitHubStore } from './storage.js?v=20261216151904';
 
 // The three lists. To add a list, add it here and a <section> in index.html.
 const STATUSES = ['toread', 'reading', 'done'];
