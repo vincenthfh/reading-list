@@ -106,8 +106,10 @@ doesn't work; browsers need a server for JavaScript modules.) Locally the
 list is kept separately from the one on GitHub Pages until you enter the same
 settings there.
 
+Before pushing, run `tools/bump-version.sh`: it stamps the file links with a
+new version so browsers load the new code rather than an old saved copy.
 Pushing to the `reading-list` repository updates the live site within a
-minute or two.
+minute or two (browsers may keep the old page for up to 10 minutes).
 
 ## Outside services used (all free, no account except GitHub)
 
