@@ -67,8 +67,8 @@
         <legend>Sync with GitHub</legend>
         <p class="hint">Your list is saved as a JSON file in a GitHub repository (best: a private one), so every device sees the same list. Leave empty to keep the list in this browser only. See README for how to make a token.</p>
         <label>Owner (your GitHub user name) <input name="owner" autocomplete="off"></label>
-        <label>Repository <input name="repo" placeholder="reading-list-data" autocomplete="off"></label>
-        <label>File path <input name="path" placeholder="library.json" autocomplete="off"></label>
+        <label>Repository <input name="repo" autocomplete="off"></label>
+        <label>File path <input name="path" autocomplete="off"></label>
         <label>Branch (empty = default) <input name="branch" autocomplete="off"></label>
         <label>Access token <input name="token" type="password" autocomplete="off"></label>
       </fieldset>
@@ -83,7 +83,7 @@
         <label class="button">Import JSON… <input type="file" id="import" accept="application/json" hidden></label>
       </fieldset>
       <div class="dialog-buttons">
-        <button value="cancel" formnovalidate>Cancel</button>
+        <button type="button" id="settings-cancel">Cancel</button>
         <button value="save" class="primary">Save</button>
       </div>
     </form>

@@ -53,8 +53,8 @@ address is built into the app (`js/config.js`). To set up a new one, follow
    - Repository access: **Only select repositories** → `reading-list-data`.
    - Permissions → Repository permissions → **Contents: Read and write**.
    - Generate, and copy the token.
-3. Open the app → **⚙︎ Settings**: Owner = your GitHub user name,
-   Repository = `reading-list-data`, Access token = the token. Save.
+3. Open the app → **⚙︎ Settings** and paste the token (Owner and Repository
+   are already filled in from `js/config.js`). Press **Save** or Enter.
    The status in the header should say *Synced with GitHub ✓*.
 
 The app creates `library.json` in that repository and updates it after every

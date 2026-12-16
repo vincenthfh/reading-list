@@ -5,7 +5,7 @@
 //   { "format": 1, "papers": { "<arxiv id>": { id, title, authors, ..., status, notes, updated } } }
 // A deleted paper stays as { id, deleted: true, updated } so the deletion syncs too.
 
-import { DEFAULT_RELAY } from './config.js';
+import { DEFAULT_RELAY, DEFAULT_OWNER, DEFAULT_REPO } from './config.js';
 
 const LS_LIB = 'arl.library';
 const LS_CFG = 'arl.settings';
@@ -21,7 +21,10 @@ export const saveLocal = lib => localStorage.setItem(LS_LIB, JSON.stringify(lib)
 export function loadSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(LS_CFG)) || {}; } catch {}
-  return { ...s, path: s.path || 'library.json', relay: s.relay || DEFAULT_RELAY };
+  return {
+    ...s, path: s.path || 'library.json', relay: s.relay || DEFAULT_RELAY,
+    owner: s.owner || DEFAULT_OWNER, repo: s.repo || DEFAULT_REPO,
+  };
 }
 export const saveSettings = s => localStorage.setItem(LS_CFG, JSON.stringify(s));
 
@@ -67,7 +70,14 @@ export class GitHubStore {
   async pull() {
     const ref = this.branch ? `?ref=${encodeURIComponent(this.branch)}` : '';
     const r = await fetch(this.fileUrl + ref, { headers: this.headers, cache: 'no-store' });
-    if (r.status === 404) { this.sha = null; return null; }
+    if (r.status === 404) {
+      // 404 = no library.json yet, or the token can't see the repository at all.
+      const repo = await fetch(this.api('').slice(0, -1), { headers: this.headers, cache: 'no-store' });
+      if (!repo.ok) throw new Error(`the token has no access to ${this.owner}/${this.repo}`);
+      this.sha = null;
+      return null;
+    }
+    if (r.status === 401) throw new Error('GitHub rejected the token: check it in ⚙︎');
     if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
     const j = await r.json();
     this.sha = j.sha;
@@ -86,6 +96,7 @@ export class GitHubStore {
     if (this.branch) body.branch = this.branch;
     const r = await fetch(this.fileUrl, { method: 'PUT', headers: this.headers, body: JSON.stringify(body) });
     if (r.status === 409 || r.status === 422) return false;
+    if (r.status === 403) throw new Error('the token can\'t write: give it Contents "Read and write"');
     if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
     this.sha = (await r.json()).content.sha;
     return true;

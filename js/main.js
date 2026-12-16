@@ -295,13 +295,16 @@ $('#open-settings').onclick = () => {
   for (const f of FIELDS) form.elements[f].value = settings[f] || '';
   $('#settings').showModal();
 };
+// Enter in a field = Save (Cancel is a plain button, so it never submits).
+$('#settings-cancel').onclick = () => $('#settings').close('cancel');
 $('#settings').onclose = () => {
   if ($('#settings').returnValue !== 'save') return;
   for (const f of FIELDS) settings[f] = form.elements[f].value.trim();
-  settings.path ||= 'library.json';
   saveSettings(settings);
+  settings = loadSettings(); // fills in defaults for emptied fields
   gh = new GitHubStore(settings);
-  gh.configured ? sync() : setStatus('Saved in this browser only');
+  message('Settings saved.');
+  gh.configured ? sync() : setStatus(LOCAL_ONLY, true);
 };
 $('#export').onclick = () => {
   const a = el('a');
@@ -324,9 +327,10 @@ $('#import').onchange = async e => {
 // ---------- GitHub sync ----------
 // Every save: pull the file, merge (newest change per paper wins), push.
 let syncTimer = null, syncing = false;
+const LOCAL_ONLY = 'Saved in this browser only — add your GitHub token in ⚙︎ to sync';
 
 function scheduleSync() {
-  if (!gh.configured) { setStatus('Saved in this browser only'); return; }
+  if (!gh.configured) { setStatus(LOCAL_ONLY); return; }
   setStatus('Saving…');
   clearTimeout(syncTimer);
   syncTimer = setTimeout(sync, 1500);
@@ -360,4 +364,4 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- start ----------
 render();
-gh.configured ? sync() : setStatus('Saved in this browser only');
+gh.configured ? sync() : setStatus(LOCAL_ONLY);
