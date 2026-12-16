@@ -20,7 +20,7 @@ Plain HTML/CSS/JavaScript: no build step, no frameworks, no paid services.
 - **Archive / delete:** point at a card for **Archive** and a trash icon, use
   the side panel, or drag cards onto the **Archive** / **Delete** areas that
   appear at the bottom while dragging. Every move, archive and delete shows a
-  message with **Undo** (also ⌘Z). Archived papers keep their notes; the
+  message with **Undo**; ⌘Z undoes step by step. Archived papers keep their notes; the
   **Archived papers (N)** link at the bottom of the page shows them, with
   **Restore** and **Delete permanently** (the only action that asks first).
   Archived papers are skipped by "Check for updates".
@@ -28,7 +28,8 @@ Plain HTML/CSS/JavaScript: no build step, no frameworks, no paid services.
   shows on hover), ⌘-click a card, or Shift-click to select a range in a
   column; **Select all** appears next to each list name. A bar at the bottom
   then offers Move to / Archive / Delete. Dragging a selected card drags all
-  selected ones. Esc clears the selection.
+  selected ones. Esc clears the selection. On a phone, once one paper is
+  ticked, tapping other cards adds them to the selection.
 - **Keyboard** (on a focused card, or on the selection): Space select,
   Enter open, `e` archive, Delete/Backspace delete, `1` `2` `3` move to
   To read / Reading / Done, ⌘Z undo.

@@ -56,10 +56,10 @@ header > .sync, header > #search { flex-shrink: 1; }
 .card:hover .sel, .card:focus-within .sel, body.selecting .sel { visibility: visible; }
 @media (hover: none) { .sel { visibility: visible; } }
 .card.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
-body.selecting .card .moves { display: none; }
+body.selecting .card .moves { visibility: hidden; }
 .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.selall { display: none; margin-left: 8px; text-transform: none; letter-spacing: 0; }
-body.selecting .selall { display: inline; }
+.selall { visibility: hidden; margin-left: 8px; padding: 0 4px; text-transform: none; letter-spacing: 0; }
+body.selecting .selall { visibility: visible; }
 .card .trash { margin-left: 10px; color: var(--muted); border-color: transparent; background: none; padding: 0 5px; vertical-align: middle; }
 .card .trash:hover { color: var(--accent); border-color: var(--line); }
 .card .trash { visibility: hidden; }
@@ -76,6 +76,8 @@ body.selecting .selall { display: inline; }
 body.selecting { padding-bottom: 64px; }
 body.selecting footer { visibility: hidden; }
 body.selecting #toast { bottom: 76px; }
+body.panel-open #actionbar { display: none; }
+body.panel-open #toast { bottom: 18px; }
 
 #dropbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: none; gap: 14px; padding: 12px 18px; background: var(--bg); border-top: 1px solid var(--line); }
 body.dragging-cards #dropbar { display: flex; }
@@ -175,10 +177,14 @@ fieldset label.button { display: inline-block; color: var(--text); margin: 0 0 0
   .card .moves { display: flex; gap: 8px; }
   #board .card .extra { display: none; }
   .card .trash { display: none; }
-  .sel { width: 22px; height: 22px; left: -6px; }
-  .card { padding-left: 24px; }
-  #actionbar { padding: 8px 10px; }
-  #actionbar button, #ab-move { min-height: 44px; }
+  .sel { width: 26px; height: 26px; left: -8px; top: 8px; }
+  .card { padding-left: 26px; }
+  #actionbar { padding: 8px 10px; gap: 8px; flex-wrap: nowrap; }
+  #actionbar #ab-board { gap: 8px; }
+  #actionbar .ab-right { gap: 8px; }
+  #actionbar button, #ab-move { min-height: 44px; padding: 0 10px; }
+  #ab-count .lbl { display: none; }
+  #ab-count .n { display: inline-block; min-width: 30px; text-align: center; background: var(--accent); color: #fff; border-radius: 15px; padding: 3px 8px; }
   .ab-moves { display: none; }
   #ab-move { display: inline-block; }
 }
