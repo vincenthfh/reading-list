@@ -11,6 +11,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); }
 button, .button, input, textarea, select { font: inherit; color: inherit; }
 button, .button {
@@ -26,13 +27,15 @@ input, textarea, select {
 
 header { display: flex; gap: 10px; align-items: center; padding: 12px 18px; flex-wrap: wrap; }
 header h1 { font-size: 18px; margin: 0 8px 0 0; }
-#search { flex: 1; min-width: 180px; }
-.toggle { color: var(--muted); font-size: 13px; white-space: nowrap; }
+#search { flex: 0 1 340px; min-width: 160px; }
+#check-updates { margin-left: auto; }
+.chip { background: var(--alert-bg); border-color: var(--alert-line); font-size: 13px; padding: 3px 10px; }
+.chip[aria-pressed="true"] { font-weight: 600; }
 .sync { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .sync.error { color: var(--accent); }
 
-#add-form { display: flex; gap: 8px; padding: 0 18px 10px; }
-#add-input { flex: 1; resize: vertical; min-height: 36px; }
+#add-form { display: flex; gap: 6px; margin: 0 0 10px; }
+#add-input { flex: 1; resize: none; height: 34px; overflow: hidden; white-space: nowrap; }
 #messages { padding: 0 18px; }
 .msg { font-size: 13px; padding: 4px 0; color: var(--muted); }
 .msg.error { color: var(--accent); }

@@ -14,20 +14,23 @@
   <header>
     <h1>arXiv Reading List</h1>
     <input id="search" type="search" placeholder="Search title, author, abstract, notes…" autocomplete="off">
-    <label class="toggle"><input id="only-alerts" type="checkbox"> Updates only</label>
+    <button id="show-updated" class="chip" hidden title="Show only papers with news from the last update check"></button>
     <button id="check-updates" title="Re-check every paper on arXiv (if a relay is set) and INSPIRE">Check for updates</button>
     <span id="sync-status" class="sync"></span>
     <button id="open-settings" title="Settings">⚙︎</button>
   </header>
 
-  <form id="add-form">
-    <textarea id="add-input" rows="1" placeholder="Paste arXiv links or IDs — one or several (you can also just paste anywhere on the page)"></textarea>
-    <button type="submit">Add</button>
-  </form>
   <div id="messages"></div>
 
   <main id="board">
-    <section class="column" data-status="toread"><h2>To read <span class="count"></span></h2><div class="cards"></div></section>
+    <section class="column" data-status="toread">
+      <h2>To read <span class="count"></span></h2>
+      <form id="add-form">
+        <textarea id="add-input" rows="1" placeholder="Paste arXiv link or ID" title="One or several links/IDs (abs or pdf links, 2401.01234, hep-th/9711200)"></textarea>
+        <button type="submit" class="primary">Add</button>
+      </form>
+      <div class="cards"></div>
+    </section>
     <section class="column" data-status="reading"><h2>Reading <span class="count"></span></h2><div class="cards"></div></section>
     <section class="column" data-status="done"><h2>Done <span class="count"></span></h2><div class="cards"></div></section>
   </main>

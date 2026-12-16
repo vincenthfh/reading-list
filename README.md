@@ -10,7 +10,7 @@ Plain HTML/CSS/JavaScript: no build step, no frameworks, no paid services.
 
 ## Using it
 
-- **Add papers:** paste into the box (or anywhere on the page). Accepted:
+- **Add papers:** paste into the box at the top of **To read** and press Enter. Accepted:
   `arxiv.org/abs/…`, `arxiv.org/pdf/…`, `arXiv:2401.01234`, `2401.01234v2`,
   `hep-th/9711200`. Several at once is fine. Duplicates are skipped.
   With the arXiv relay set up, papers posted today work right away. Without it,
@@ -19,7 +19,8 @@ Plain HTML/CSS/JavaScript: no build step, no frameworks, no paid services.
   the top of the side panel.
 - **Search:** matches title, authors, abstract, notes, journal and arXiv ID.
 - **Check for updates:** re-checks every paper. Changed papers get a yellow
-  *updated* badge; tick **Updates only** to list them; **Dismiss** clears it.
+  *updated* badge, and an **N updated** button appears at the top to show only
+  those; **Dismiss** in the side panel clears a paper's note.
   With the relay: "New arXiv version: v3" and "Published: <journal>". Without it:
   journal publication, and title/abstract changes on INSPIRE as a hint of a new version.
 - **Backup:** Settings → *Download library.json* / *Import JSON*.

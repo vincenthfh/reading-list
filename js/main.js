@@ -12,6 +12,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let lib = loadLocal();
 let settings = loadSettings();
 let gh = new GitHubStore(settings);
+let onlyAlerts = false;    // "N updated" filter button
 let selected = null;        // id of the paper open in the side panel
 const loading = new Set();  // ids being fetched right now
 
@@ -177,7 +178,6 @@ function card(p) {
 
 function render() {
   const terms = $('#search').value.toLowerCase().split(/\s+/).filter(Boolean);
-  const onlyAlerts = $('#only-alerts').checked;
   const filtering = terms.length || onlyAlerts;
   const match = p => (!onlyAlerts || p.alerts?.length) && terms.every(t => haystack(p).includes(t));
 
@@ -192,6 +192,13 @@ function render() {
     for (const p of shown) box.append(card(p));
     if (!box.children.length) box.append(el('div', 'empty', filtering ? 'No matches' : 'Empty'));
   }
+  // The "N updated" button only appears when some papers have unread news.
+  const nAlerts = papers().filter(p => p.alerts?.length).length;
+  if (!nAlerts) onlyAlerts = false;
+  const b = $('#show-updated');
+  b.hidden = !nAlerts;
+  b.setAttribute('aria-pressed', onlyAlerts);
+  b.textContent = onlyAlerts ? `Showing ${nAlerts} updated ✕` : `${nAlerts} updated`;
   typeset($('#board'));
 }
 
@@ -280,12 +287,12 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#detail').hidden && !$('#settings').open) closeDetail();
 });
 $('#search').oninput = render;
-$('#only-alerts').onchange = render;
+$('#show-updated').onclick = () => { onlyAlerts = !onlyAlerts; render(); };
 $('#check-updates').onclick = async () => {
   $('#check-updates').disabled = true;
   const n = await checkPapers(papers());
   $('#check-updates').disabled = false;
-  message(n ? `${n} paper(s) have updates — tick “Updates only” to see them.` : 'No updates found.');
+  message(n ? `${n} paper(s) have news — click “${n} updated” at the top to see only those.` : 'No updates found.');
 };
 
 // ---------- settings ----------
@@ -327,7 +334,7 @@ $('#import').onchange = async e => {
 // ---------- GitHub sync ----------
 // Every save: pull the file, merge (newest change per paper wins), push.
 let syncTimer = null, syncing = false;
-const LOCAL_ONLY = 'Saved in this browser only — add your GitHub token in ⚙︎ to sync';
+const LOCAL_ONLY = 'Not synced: no token in ⚙︎';
 
 function scheduleSync() {
   if (!gh.configured) { setStatus(LOCAL_ONLY); return; }
