@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=20261216144634">
-  <script type="module" src="js/main.js?v=20261216144634"></script>
+  <link rel="stylesheet" href="style.css?v=20261216145315">
+  <script type="module" src="js/main.js?v=20261216145315"></script>
 </head>
 <body>
   <header>
@@ -38,7 +38,7 @@
     <div class="archive-head">
       <button id="leave-archive">← Back to board</button>
       <h2>Archive <span class="count"></span></h2>
-      <span class="hint">Kept with their notes, off the board. Search works here too.</span>
+      <span class="hint">Kept with their notes, off the board. Drag a card down to restore or delete it, or select several.</span>
     </div>
     <div class="cards"></div>
   </main>
@@ -64,6 +64,24 @@
 
   <!-- drop zones, shown while dragging a card -->
   <div id="dropbar"><div id="drop-archive" class="zone">Archive</div><div id="drop-delete" class="zone del">Delete</div></div>
+
+  <!-- long-press menu on phones -->
+  <div id="menu" hidden>
+    <div class="sheet" role="menu">
+      <div class="m-title"></div>
+      <button id="m-open">Open</button>
+      <button id="m-select">Select</button>
+      <div id="m-moves">Move to:
+        <span><button data-move="toread">To read</button><button data-move="reading">Reading</button><button data-move="done">Done</button></span>
+      </div>
+      <button id="m-archive">Archive</button>
+      <button id="m-delete" class="danger">Delete</button>
+      <button id="m-cancel">Cancel</button>
+    </div>
+  </div>
+
+  <!-- drag image when several cards are dragged (kept off-screen) -->
+  <div id="drag-ghost"><div class="g-card"><span class="n"></span><div class="t"></div></div></div>
 
   <div id="toast" role="status" hidden><span></span><button class="link"></button></div>
   <div id="backdrop" hidden></div>

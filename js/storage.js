@@ -5,7 +5,7 @@
 //   { "format": 1, "papers": { "<arxiv id>": { id, title, authors, ..., status, notes, updated } } }
 // A deleted paper stays as { id, deleted: true, updated } so the deletion syncs too.
 
-import { DEFAULT_RELAY, DEFAULT_OWNER, DEFAULT_REPO } from './config.js?v=20261216144634';
+import { DEFAULT_RELAY, DEFAULT_OWNER, DEFAULT_REPO } from './config.js?v=20261216145315';
 
 const LS_LIB = 'arl.library';
 const LS_CFG = 'arl.settings';

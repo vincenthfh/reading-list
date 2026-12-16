@@ -17,10 +17,11 @@ Plain HTML/CSS/JavaScript: no build step, no frameworks, no paid services.
   the app uses INSPIRE (which can lag a day or more) and then Semantic Scholar.
 - **Move papers:** drag between columns, use the ← → buttons, or the menu at
   the top of the side panel.
-- **Archive / delete:** point at a card for **Archive** and a trash icon, use
-  the side panel, or drag cards onto the **Archive** / **Delete** areas that
-  appear at the bottom while dragging. Every move, archive and delete shows a
-  message with **Undo**; ⌘Z undoes step by step. Archived papers keep their notes; the
+- **Archive / delete:** drag cards onto the **Archive** / **Delete** areas that
+  appear at the bottom while dragging, use the side panel, the selection bar
+  or the keyboard. On a phone, press and hold a card for a menu (Open, Select,
+  Move to, Archive, Delete). Every move, archive and delete shows a message
+  with **Undo**; ⌘Z undoes step by step. Archived papers keep their notes; the
   **Archived papers (N)** link at the bottom of the page shows them, with
   **Restore** and **Delete permanently** (the only action that asks first).
   Archived papers are skipped by "Check for updates".

@@ -1,6 +1,6 @@
-import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216144634';
-import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216144634';
-import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216144634';
+import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216145315';
+import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216145315';
+import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216145315';
 
 // The three lists. To add a list, add it here and a <section> in index.html.
 const STATUSES = ['toread', 'reading', 'done'];
@@ -231,8 +231,6 @@ function authorLine(p) {
 }
 const haystack = p => [p.id, p.title, p.authors.join(' '), p.abstract, p.notes, p.journal].join(' ').toLowerCase();
 
-const TRASH = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 1h4l1 1h3v2H2V2h3zM3 5h10l-1 10H4z"/></svg>';
-
 function card(p) {
   const c = el('div', 'card');
   c.draggable = true;
@@ -254,23 +252,27 @@ function card(p) {
   if (p.alerts?.length) badges.append(el('span', 'badge-alert', 'updated'));
   if (p.notes?.trim()) badges.append(el('span', '', '✎ notes'));
   const moves = el('span', 'moves');
-  const extra = el('span', 'extra');
-  extra.append(p.status === 'archived'
-    ? btn('Restore', () => restoreMany([p.id]), `Back to ${LABEL[p.prevStatus] || 'Done'}`)
-    : btn('Archive', () => archiveMany([p.id]), 'Keep it, off the board (e)'));
-  moves.append(extra);
   const i = STATUSES.indexOf(p.status);
   if (i > 0) moves.append(btn('←', () => move(p.id, STATUSES[i - 1]), `Move to ${LABEL[STATUSES[i - 1]]}`));
   if (i >= 0 && i < STATUSES.length - 1) moves.append(btn('→', () => move(p.id, STATUSES[i + 1]), `Move to ${LABEL[STATUSES[i + 1]]}`));
-  const trash = btn('', () => (p.status === 'archived' ? deletePermanently([p.id]) : deleteMany([p.id])),
-                    p.status === 'archived' ? 'Delete permanently' : 'Delete (can be undone)');
-  trash.className = 'trash';
-  trash.innerHTML = TRASH;
-  moves.append(trash);
   row.append(badges, moves);
   c.append(row);
 
+  // Phones: press and hold a card for a menu (Open, Select, Move, Archive, Delete).
+  let holdTimer = null, held = false, start = null;
+  c.addEventListener('touchstart', e => {
+    held = false;
+    start = [e.touches[0].clientX, e.touches[0].clientY];
+    holdTimer = setTimeout(() => { held = true; navigator.vibrate?.(10); openMenu(p.id); }, 500);
+  }, { passive: true });
+  c.addEventListener('touchmove', e => {
+    if (Math.hypot(e.touches[0].clientX - start[0], e.touches[0].clientY - start[1]) > 10) clearTimeout(holdTimer);
+  }, { passive: true });
+  c.addEventListener('touchend', e => { clearTimeout(holdTimer); if (held) e.preventDefault(); });
+  c.addEventListener('contextmenu', e => { if (matchMedia('(hover: none)').matches) e.preventDefault(); });
+
   c.onclick = e => {
+    if (held) { held = false; return; }
     if (e.metaKey || e.ctrlKey) return togglePick(p.id);
     if (picked.size && matchMedia('(hover: none)').matches) return togglePick(p.id); // touch: tap = select while selecting
     if (e.shiftKey && picked.size) return pickRange(p.id);
@@ -281,15 +283,26 @@ function card(p) {
     dragIds = picked.has(p.id) ? [...picked] : [p.id];
     e.dataTransfer.setData('text/x-arxiv-id', p.id);
     e.dataTransfer.effectAllowed = 'move';
-    c.classList.add('dragging');
+    if (dragIds.length > 1) { // a small stack with the count follows the pointer
+      const g = $('#drag-ghost');
+      g.querySelector('.t').textContent = p.title;
+      typeset(g.querySelector('.t'));
+      g.querySelector('.n').textContent = `${dragIds.length} papers`;
+      e.dataTransfer.setDragImage(g, 20, 20);
+    }
     const n = dragIds.length > 1 ? ` ${dragIds.length} papers` : '';
     setTimeout(() => { // changing the page during dragstart can cancel the drag
+      for (const id of dragIds) document.querySelector(`.card[data-id="${CSS.escape(id)}"]`)?.classList.add('dragging');
       $('#drop-archive').textContent = (showArchive ? 'Restore' : 'Archive') + n;
       $('#drop-delete').textContent = (showArchive ? 'Delete permanently' : 'Delete') + n;
       document.body.classList.add('dragging-cards');
     }, 0);
   };
-  c.ondragend = () => { c.classList.remove('dragging'); document.body.classList.remove('dragging-cards'); dragIds = []; };
+  c.ondragend = () => {
+    document.querySelectorAll('.card.dragging').forEach(x => x.classList.remove('dragging'));
+    document.body.classList.remove('dragging-cards');
+    dragIds = [];
+  };
   return c;
 }
 
@@ -458,12 +471,39 @@ document.addEventListener('paste', e => {
   const text = e.clipboardData.getData('text');
   if (parseArxivIds(text).length) { e.preventDefault(); addFromText(text); }
 });
+// ---------- long-press menu (phones) ----------
+// Acts on the selection if the pressed card is part of it, otherwise on that card.
+let menuIds = [];
+function openMenu(id) {
+  menuIds = picked.has(id) && picked.size > 1 ? [...picked] : [id];
+  const p = lib.papers[id], archived = p.status === 'archived';
+  $('#menu .m-title').textContent = menuIds.length > 1 ? `${menuIds.length} selected papers` : p.title;
+  typeset($('#menu .m-title'));
+  $('#m-open').hidden = menuIds.length > 1;
+  $('#m-select').textContent = picked.has(id) ? 'Unselect' : 'Select';
+  $('#m-moves').hidden = archived;
+  for (const b of document.querySelectorAll('#m-moves [data-move]')) b.disabled = menuIds.every(x => lib.papers[x].status === b.dataset.move);
+  $('#m-archive').textContent = archived ? 'Restore' : 'Archive';
+  $('#m-delete').textContent = archived ? 'Delete permanently' : 'Delete';
+  $('#menu').hidden = false;
+  $('#menu').dataset.id = id;
+}
+const closeMenu = () => { $('#menu').hidden = true; };
+$('#menu').onclick = e => { if (e.target.id === 'menu') closeMenu(); };
+$('#m-cancel').onclick = closeMenu;
+$('#m-open').onclick = () => { closeMenu(); openDetail($('#menu').dataset.id); };
+$('#m-select').onclick = () => { closeMenu(); togglePick($('#menu').dataset.id); };
+for (const b of document.querySelectorAll('#m-moves [data-move]')) b.onclick = () => { closeMenu(); moveTo(menuIds, b.dataset.move); };
+$('#m-archive').onclick = () => { closeMenu(); lib.papers[menuIds[0]].status === 'archived' ? restoreMany(menuIds) : archiveMany(menuIds); };
+$('#m-delete').onclick = () => { closeMenu(); lib.papers[menuIds[0]].status === 'archived' ? deletePermanently(menuIds) : deleteMany(menuIds); };
+
 // Keyboard: Esc closes the panel / clears the selection; Cmd-Z undoes. On a focused card
 // (or the selection): Space select, Enter open, e archive, Delete/Backspace delete, 1-3 move.
 document.addEventListener('keydown', e => {
   if ($('#settings').open) return;
   if (e.key === 'Escape') {
-    if (!$('#detail').hidden) closeDetail();
+    if (!$('#menu').hidden) closeMenu();
+    else if (!$('#detail').hidden) closeDetail();
     else if (picked.size) clearPicks();
     return;
   }
