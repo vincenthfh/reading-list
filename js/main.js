@@ -1,6 +1,6 @@
-import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216145315';
-import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216145315';
-import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216145315';
+import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216145845';
+import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216145845';
+import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216145845';
 
 // The three lists. To add a list, add it here and a <section> in index.html.
 const STATUSES = ['toread', 'reading', 'done'];
@@ -288,6 +288,12 @@ function card(p) {
       g.querySelector('.t').textContent = p.title;
       typeset(g.querySelector('.t'));
       g.querySelector('.n').textContent = `${dragIds.length} papers`;
+      // one card edge behind for each extra paper (up to 3), so 2 papers look like 2
+      const layers = Math.min(dragIds.length - 1, 3);
+      g.querySelector('.g-card').style.boxShadow = Array.from({ length: layers }, (_, k) => {
+        const d = 6 * (k + 1);
+        return `${d}px ${d}px 0 -1px var(--panel), ${d}px ${d}px 0 0 var(--muted)`;
+      }).join(', ');
       e.dataTransfer.setDragImage(g, 20, 20);
     }
     const n = dragIds.length > 1 ? ` ${dragIds.length} papers` : '';
@@ -471,6 +477,11 @@ document.addEventListener('paste', e => {
   const text = e.clipboardData.getData('text');
   if (parseArxivIds(text).length) { e.preventDefault(); addFromText(text); }
 });
+// Clicking an empty spot (not a card, button, field or bar) clears the selection.
+document.addEventListener('click', e => {
+  if (picked.size && !e.target.closest('.card, button, input, textarea, select, a, label, #actionbar, #menu, #detail, #toast, dialog')) clearPicks();
+});
+
 // ---------- long-press menu (phones) ----------
 // Acts on the selection if the pressed card is part of it, otherwise on that card.
 let menuIds = [];

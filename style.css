@@ -80,11 +80,10 @@ body.panel-open #actionbar { display: none; }
 body.panel-open #toast { bottom: 18px; }
 
 /* stacked look of the drag image for several cards */
-#drag-ghost { position: fixed; top: -300px; left: -400px; width: 260px; padding: 0 12px 12px 0; } /* room for the stack */
+#drag-ghost { position: fixed; top: -300px; left: -400px; width: 260px; padding: 0 18px 18px 0; } /* room for the stack */
 #drag-ghost .g-card {
   padding: 10px 12px; background: var(--panel); color: var(--text); border: 1px solid var(--muted); border-radius: 8px;
   font-size: 14px; font-weight: 600;
-  box-shadow: 6px 6px 0 -1px var(--panel), 6px 6px 0 0 var(--muted), 12px 12px 0 -1px var(--panel), 12px 12px 0 0 var(--muted);
 }
 #drag-ghost .n { float: right; margin-left: 8px; background: var(--accent); color: #fff; border-radius: 10px; padding: 0 7px; font-size: 12px; }
 #drag-ghost .t { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

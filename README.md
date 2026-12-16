@@ -29,7 +29,7 @@ Plain HTML/CSS/JavaScript: no build step, no frameworks, no paid services.
   shows on hover), ⌘-click a card, or Shift-click to select a range in a
   column; **Select all** appears next to each list name. A bar at the bottom
   then offers Move to / Archive / Delete. Dragging a selected card drags all
-  selected ones. Esc clears the selection. On a phone, once one paper is
+  selected ones. Esc or a click on an empty spot clears the selection. On a phone, once one paper is
   ticked, tapping other cards adds them to the selection.
 - **Keyboard** (on a focused card, or on the selection): Space select,
   Enter open, `e` archive, Delete/Backspace delete, `1` `2` `3` move to
