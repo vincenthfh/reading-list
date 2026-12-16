@@ -184,8 +184,8 @@ function card(p) {
   const moves = el('span', 'moves');
   const extra = el('span', 'extra');
   extra.append(
-    p.status === 'archived' ? btn('Restore', () => restore(p.id), `Back to ${LABEL[p.prevStatus] || 'Done'}`) : btn('🗄', () => archive(p.id), 'Archive'),
-    btn('🗑', () => deletePaper(p.id), 'Delete'),
+    p.status === 'archived' ? btn('Restore', () => restore(p.id), `Back to ${LABEL[p.prevStatus] || 'Done'}`) : btn('Archive', () => archive(p.id), 'Keep it, off the board'),
+    btn('Delete', () => deletePaper(p.id), 'Delete for good'),
   );
   moves.append(extra);
   const i = STATUSES.indexOf(p.status);

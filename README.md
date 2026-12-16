@@ -17,7 +17,7 @@ Plain HTML/CSS/JavaScript: no build step, no frameworks, no paid services.
   the app uses INSPIRE (which can lag a day or more) and then Semantic Scholar.
 - **Move papers:** drag between columns, use the ← → buttons, or the menu at
   the top of the side panel.
-- **Archive / delete:** point at a card for 🗄 (archive) and 🗑 (delete), or use
+- **Archive / delete:** point at a card for **Archive** and **Delete** buttons, or use
   the buttons at the bottom of the side panel. You can also drag a card onto
   **Archive** in the header. Archived papers keep their notes; open
   **Archive (N)** to see them and **Restore** puts one back in the list it
