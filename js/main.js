@@ -1,6 +1,6 @@
-import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216142121';
-import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216142121';
-import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216142121';
+import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216142516';
+import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216142516';
+import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216142516';
 
 // The three lists. To add a list, add it here and a <section> in index.html.
 const STATUSES = ['toread', 'reading', 'done'];
@@ -209,7 +209,7 @@ function render() {
   const archived = papers().filter(p => p.status === 'archived').sort((a, b) => (b.moved || 0) - (a.moved || 0));
   $('#board').hidden = showArchive;
   $('#archive').hidden = !showArchive;
-  $('#toggle-archive').textContent = showArchive ? '← Back to board' : `Archive (${archived.length})`;
+  $('#toggle-archive').textContent = showArchive ? '← Back to board' : `Archived papers (${archived.length})`;
   if (showArchive) {
     const shown = archived.filter(p => terms.every(t => haystack(p).includes(t)));
     $('#archive .count').textContent = terms.length ? `${shown.length}/${archived.length}` : archived.length;
@@ -321,10 +321,8 @@ document.addEventListener('keydown', e => {
 });
 $('#search').oninput = render;
 const archBtn = $('#toggle-archive');
-archBtn.onclick = () => { showArchive = !showArchive; render(); };
-archBtn.ondragover = e => { if (e.dataTransfer.types.includes('text/x-arxiv-id')) { e.preventDefault(); archBtn.classList.add('drop'); } };
-archBtn.ondragleave = () => archBtn.classList.remove('drop');
-archBtn.ondrop = e => { e.preventDefault(); archBtn.classList.remove('drop'); archive(e.dataTransfer.getData('text/x-arxiv-id')); };
+archBtn.onclick = () => { showArchive = !showArchive; render(); scrollTo(0, 0); };
+$('#leave-archive').onclick = () => { showArchive = false; render(); };
 $('#show-updated').onclick = () => { onlyAlerts = !onlyAlerts; render(); };
 $('#check-updates').onclick = async () => {
   $('#check-updates').disabled = true;

@@ -7,15 +7,14 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=20261216142121">
-  <script type="module" src="js/main.js?v=20261216142121"></script>
+  <link rel="stylesheet" href="style.css?v=20261216142516">
+  <script type="module" src="js/main.js?v=20261216142516"></script>
 </head>
 <body>
   <header>
     <h1>arXiv Reading List</h1>
     <input id="search" type="search" placeholder="Search title, author, abstract, notes…" autocomplete="off">
     <button id="show-updated" class="chip" hidden title="Show only papers with news from the last update check"></button>
-    <button id="toggle-archive" title="Archived papers (you can also drag a card here)">Archive</button>
     <button id="check-updates" title="Re-check every paper on arXiv (if a relay is set) and INSPIRE">Check for updates</button>
     <span id="sync-status" class="sync"></span>
     <button id="open-settings" title="Settings">⚙︎</button>
@@ -38,11 +37,14 @@
 
   <main id="archive" hidden>
     <div class="archive-head">
+      <button id="leave-archive">← Back to board</button>
       <h2>Archive <span class="count"></span></h2>
       <span class="hint">Kept with their notes, off the board. Search works here too.</span>
     </div>
     <div class="cards"></div>
   </main>
+
+  <footer><button id="toggle-archive" class="link"></button></footer>
 
   <aside id="detail" hidden>
     <div class="detail-top">

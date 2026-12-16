@@ -64,7 +64,9 @@ header > .sync, header > #search { flex-shrink: 1; }
 .card:hover .extra, .card.selected .extra { visibility: visible; }
 @media (hover: none) { .card .extra { visibility: visible; } }
 #archive .card .extra { visibility: visible; }
-#toggle-archive.drop { outline: 2px dashed var(--accent); }
+footer { text-align: center; padding: 10px 18px 30px; }
+.link { background: none; border: none; color: var(--muted); font-size: 13px; text-decoration: underline; padding: 4px; }
+.link:hover { color: var(--text); }
 #archive { padding: 6px 18px 30px; }
 .archive-head { display: flex; align-items: baseline; gap: 14px; }
 .archive-head h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 2px 4px 10px; }
