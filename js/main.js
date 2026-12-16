@@ -1,6 +1,6 @@
-import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216145845';
-import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216145845';
-import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216145845';
+import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216151528';
+import { fromInspire, fromInspireMany, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216151528';
+import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, emptyLibrary, stamp, GitHubStore } from './storage.js?v=20261216151528';
 
 // The three lists. To add a list, add it here and a <section> in index.html.
 const STATUSES = ['toread', 'reading', 'done'];
@@ -9,7 +9,7 @@ const LABEL = { toread: 'To read', reading: 'Reading', done: 'Done', archived: '
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-let lib = loadLocal();
+let lib = emptyLibrary();   // filled from this browser's copy at start-up (see the end)
 let settings = loadSettings();
 let gh = new GitHubStore(settings);
 let onlyAlerts = false;
@@ -68,13 +68,28 @@ function typeset(node) {
 }
 
 // ---------- changing the library ----------
+// Other tabs of this app in the same browser pick up changes from each other.
+const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('arxiv-reading-list') : null;
+if (tabs) tabs.onmessage = async () => {
+  const merged = merge(lib, await loadLocal());
+  if (!sameLibrary(merged, lib)) { lib = merged; render(); renderDetail(); }
+};
+let saveWarned = false;
+function saveHere() {
+  saveLocal(lib).then(() => tabs?.postMessage('saved'), e => {
+    console.error(e);
+    if (saveWarned) return;
+    saveWarned = true;
+    message(`Couldn't save in this browser (${e.message || e}). ${gh.configured ? 'GitHub sync goes on.' : 'Set up GitHub sync (⚙︎) to keep your list safe.'}`, true);
+  });
+}
 function persist({ rerender = true } = {}) {
-  saveLocal(lib);
   scheduleSync();
+  saveHere();
   if (rerender) { render(); renderDetail(); }
 }
 function update(id, fields) {
-  lib.papers[id] = { ...lib.papers[id], ...fields, updated: Date.now() };
+  lib.papers[id] = { ...lib.papers[id], ...fields, updated: stamp(lib.papers[id]?.updated) };
   persist();
 }
 // ---------- actions on one or many papers; each one can be undone ----------
@@ -84,7 +99,7 @@ function change(ids, fn, say) {
   if (!ids.length) return;
   const before = ids.map(id => lib.papers[id]);
   const now = Date.now();
-  for (const id of ids) lib.papers[id] = { ...fn(lib.papers[id], now), updated: now };
+  for (const id of ids) lib.papers[id] = { ...fn(lib.papers[id], now), updated: stamp(lib.papers[id].updated) };
   for (const id of ids) picked.delete(id);
   // Close the side panel if its paper was deleted, archived or restored (it left this view).
   const was = before.find(p => p.id === selected), now_ = lib.papers[selected];
@@ -93,8 +108,13 @@ function change(ids, fn, say) {
     const i = undoStack.indexOf(step);
     if (i < 0) return; // already undone
     undoStack.splice(i, 1);
-    const t = Date.now();
-    for (const p of before) lib.papers[p.id] = { ...p, updated: t };
+    for (const p of before) {
+      const cur = lib.papers[p.id];
+      // Put back only what the action changed (list or deletion); notes and
+      // details edited since then stay as they are.
+      const back = !cur || cur.deleted ? { ...p } : { ...cur, status: p.status, prevStatus: p.prevStatus, moved: p.moved };
+      lib.papers[p.id] = { ...back, updated: stamp(cur?.updated) };
+    }
     persist();
     message('Undone');
   };
@@ -146,7 +166,7 @@ const targets = id => (picked.size ? [...picked] : id ? [id] : []);
 // `titles` collects what one paste added, so the message can sum it up.
 function addPaper(id, meta, titles) {
   const now = Date.now();
-  lib.papers[id] = { id, ...meta, status: 'toread', notes: '', alerts: [], added: now, moved: now, updated: now };
+  lib.papers[id] = { id, ...meta, status: 'toread', notes: '', alerts: [], added: now, moved: now, updated: stamp(lib.papers[id]?.updated) };
   loading.delete(id);
   titles.push(meta.title);
   message(titles.length === 1 ? `Added: ${titles[0]}` : `Added ${titles.length} papers to To read`);
@@ -183,7 +203,7 @@ async function addFromText(text) {
     const a = ax.get(id), cur = lib.papers[id];
     if (a && added.has(id) && cur && !cur.deleted) {
       // Keep the user's status/notes and INSPIRE's journal etc.; take arXiv's text and version.
-      lib.papers[id] = { ...cur, ...a, ...inspireExtras(cur), updated: Date.now() };
+      lib.papers[id] = { ...cur, ...a, ...inspireExtras(cur), updated: stamp(cur.updated) };
       persist();
     } else if (a && !added.has(id)) {
       addPaper(id, a, titles);
@@ -202,22 +222,24 @@ async function checkPapers(list) {
   if (settings.relay) $('#check-updates').textContent = 'Asking arXiv (can take a minute)…';
   try { entries = await arxivEntries(list.map(p => p.id), settings.relay); }
   catch (e) { message(`arXiv relay: ${e.message}`, true); }
-  let found = 0, n = 0;
+  $('#check-updates').textContent = 'Asking INSPIRE…';
+  let inspire = new Map();
+  try { inspire = await fromInspireMany(list.map(p => p.id)); }
+  catch (e) { message(`INSPIRE: ${e.message}`, true); }
+  let found = 0;
   for (const p of list) {
-    $('#check-updates').textContent = `Checking ${++n}/${list.length}…`;
     try {
-      const { fields, changes } = await checkPaper(p, entries);
+      const { fields, changes } = checkPaper(p, entries, inspire);
       const cur = lib.papers[p.id];
       if (!cur || cur.deleted) continue;
       const alerts = [...(cur.alerts || [])];
       for (const c of changes) if (!alerts.includes(c)) alerts.push(c);
       const next = { ...cur, ...fields, alerts };
       if (alerts.length > (cur.alerts || []).length) found++;
-      if (JSON.stringify(next) !== JSON.stringify(cur)) lib.papers[p.id] = { ...next, updated: Date.now() };
+      if (JSON.stringify(next) !== JSON.stringify(cur)) lib.papers[p.id] = { ...next, updated: stamp(cur.updated) };
     } catch (e) {
       message(`Could not check ${p.id}: ${e.message}`, true);
     }
-    if (list.length > 1) await sleep(350); // stay well under INSPIRE's rate limit
   }
   $('#check-updates').textContent = 'Check for updates';
   persist();
@@ -410,7 +432,7 @@ $('#ab-clear').onclick = clearPicks;
 
 // ---------- side panel ----------
 function openDetail(id) { selected = id; showPanel(true); renderDetail(); render(); }
-function closeDetail() { selected = null; showPanel(false); render(); }
+function closeDetail() { flushNotes(); selected = null; showPanel(false); render(); }
 // Wide screens make room for the panel; narrower ones dim the board (click it to close).
 function showPanel(open) {
   $('#detail').hidden = !open;
@@ -449,12 +471,21 @@ $('#d-close').onclick = closeDetail;
 $('#d-status').onchange = e => (e.target.value === 'archived' ? archiveMany([selected]) : move(selected, e.target.value));
 $('#d-archive').onclick = () => (lib.papers[selected].status === 'archived' ? restoreMany([selected]) : archiveMany([selected]));
 $('#d-dismiss').onclick = () => update(selected, { alerts: [] });
+// Notes: kept in memory while typing, saved after a short pause or on leaving the box.
+let notesTimer = null;
+function flushNotes() {
+  if (!notesTimer) return;
+  clearTimeout(notesTimer);
+  notesTimer = null;
+  persist({ rerender: false });
+}
 $('#d-notes').oninput = e => {
   const p = lib.papers[selected];
-  lib.papers[selected] = { ...p, notes: e.target.value, updated: Date.now() };
-  persist({ rerender: false });
+  lib.papers[selected] = { ...p, notes: e.target.value, notesUpdated: stamp(p.notesUpdated), updated: stamp(p.updated) };
+  clearTimeout(notesTimer);
+  notesTimer = setTimeout(flushNotes, 800);
 };
-$('#d-notes').onblur = render;
+$('#d-notes').onblur = () => { flushNotes(); render(); };
 $('#d-delete').onclick = () => (lib.papers[selected].status === 'archived' ? deletePermanently([selected]) : deleteMany([selected]));
 $('#d-refresh').onclick = async () => {
   const n = await checkPapers([lib.papers[selected]]);
@@ -599,10 +630,11 @@ function scheduleSync() {
   if (!gh.configured) { setStatus(LOCAL_ONLY); return; }
   setStatus('Saving…');
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(sync, 1500);
+  syncTimer = setTimeout(sync, 5000); // several quick edits become one commit
 }
 
 async function sync() {
+  syncTimer = null;
   if (!gh.configured) return;
   if (syncing) { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 1000); return; }
   syncing = true;
@@ -611,7 +643,7 @@ async function sync() {
     for (let attempt = 0; attempt < 3 && !done; attempt++) {
       const remote = await gh.pull();
       const merged = remote ? merge(lib, remote) : lib;
-      if (!sameLibrary(merged, lib)) { lib = merged; saveLocal(lib); render(); renderDetail(); }
+      if (!sameLibrary(merged, lib)) { lib = merged; saveHere(); render(); renderDetail(); }
       done = (remote && sameLibrary(merged, remote)) || await gh.push(lib);
     }
     setStatus(done ? 'Synced with GitHub ✓' : 'Sync conflict — will retry', !done);
@@ -619,15 +651,27 @@ async function sync() {
   } catch (e) {
     console.error(e);
     setStatus(`Not synced: ${e.message}`, true);
+    // network trouble or GitHub asking to slow down: try again in a minute
+    if (e.name === 'TypeError' || e.name === 'TimeoutError' || /slow down/.test(e.message)) {
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(sync, 60000);
+    }
   }
   syncing = false;
 }
 
-// Pick up changes made on other devices when coming back to this tab.
+// Coming back to the tab: pick up changes from other devices. Leaving it:
+// save notes and send pending changes now rather than in 5 s.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && gh.configured && !syncing) sync();
+  if (document.visibilityState === 'hidden') {
+    flushNotes();
+    if (gh.configured && syncTimer) { clearTimeout(syncTimer); syncTimer = null; sync(); }
+  } else if (gh.configured && !syncing) sync();
 });
+window.addEventListener('online', () => { if (gh.configured) sync(); });
 
 // ---------- start ----------
+render();
+lib = merge(lib, await loadLocal()); // anything added in the first moments is kept
 render();
 gh.configured ? sync() : setStatus(LOCAL_ONLY);

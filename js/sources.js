@@ -5,12 +5,15 @@
 //   - Semantic Scholar: last resort; often rate-limited.
 // Every source returns the same shape: see `paperFields` below.
 
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MAX_AUTHORS = 30; // big collaborations: keep the first 30 + the total count
 
 const INSPIRE_FIELDS = [
   'titles', 'authors.full_name', 'abstracts', 'preprint_date',
-  'publication_info', 'citation_count', 'control_number', 'dois',
+  'publication_info', 'citation_count', 'control_number', 'dois', 'arxiv_eprints',
 ].join(',');
+
+const timeout = () => AbortSignal.timeout(20000); // never wait forever on a service
 
 function paperFields({ title, authors, abstract, date, journal = null, doi = null,
                        citations = null, inspireId = null, version = null, source }) {
@@ -34,13 +37,31 @@ function journalString(pubs) {
   return [p.journal_title, p.journal_volume, p.year ? `(${p.year})` : '', page].filter(Boolean).join(' ');
 }
 
-export async function fromInspire(id) {
-  const url = `https://inspirehep.net/api/literature?size=1&fields=${INSPIRE_FIELDS}&q=${encodeURIComponent('arxiv:' + id)}`;
-  const r = await fetch(url);
+async function inspireSearch(ids) {
+  const q = ids.map(id => 'arxiv:' + id).join(' or ');
+  const url = `https://inspirehep.net/api/literature?size=${ids.length}&fields=${INSPIRE_FIELDS}&q=${encodeURIComponent(q)}`;
+  const r = await fetch(url, { signal: timeout() });
   if (!r.ok) throw new Error(`INSPIRE answered ${r.status}`);
-  const hit = (await r.json()).hits.hits[0];
-  if (!hit) return null;
-  const m = hit.metadata;
+  return (await r.json()).hits.hits.map(h => h.metadata);
+}
+
+export async function fromInspire(id) {
+  const m = (await inspireSearch([id]))[0];
+  return m ? inspireFields(m) : null;
+}
+
+// Many papers at once (Map id -> fields): 25 per request, one request per second.
+export async function fromInspireMany(ids) {
+  const out = new Map();
+  for (let i = 0; i < ids.length; i += 25) {
+    if (i) await sleep(1000);
+    for (const m of await inspireSearch(ids.slice(i, i + 25)))
+      for (const e of m.arxiv_eprints || []) out.set(e.value, inspireFields(m));
+  }
+  return out;
+}
+
+function inspireFields(m) {
   const abs = (m.abstracts || []).find(a => a.source === 'arXiv') || (m.abstracts || [])[0];
   return paperFields({
     title: m.titles?.[0]?.title,
@@ -57,7 +78,6 @@ export async function fromInspire(id) {
 
 // ---------- arXiv, through your relay (see worker/README.md) ----------
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function parseEntry(entry) {
   const m = (entry.querySelector('id')?.textContent.trim() || '').match(/\/abs\/(.+?)(?:v(\d+))?$/);
@@ -104,7 +124,7 @@ export async function arxivEntries(ids, relay) {
 // ---------- Semantic Scholar ----------
 
 export async function fromSemanticScholar(id) {
-  const r = await fetch(`https://api.semanticscholar.org/graph/v1/paper/arXiv:${id}?fields=title,authors,abstract,publicationDate,citationCount`);
+  const r = await fetch(`https://api.semanticscholar.org/graph/v1/paper/arXiv:${id}?fields=title,authors,abstract,publicationDate,citationCount`, { signal: timeout() });
   if (!r.ok) throw new Error(`Semantic Scholar answered ${r.status}`);
   const j = await r.json();
   return paperFields({
@@ -127,13 +147,14 @@ export const inspireExtras = p => ({ journal: p.journal, doi: p.doi, citations: 
 // when it arrives; Semantic Scholar only if neither knows the paper.
 
 // Re-fetch a saved paper and describe what changed since it was saved.
-// `entries` is the Map from arxivEntries (empty without a relay).
-// Returns { fields: fresh metadata to store, changes: [human-readable strings] }.
-export async function checkPaper(p, entries) {
+// `entries` is the Map from arxivEntries (empty without a relay), `inspire` the
+// Map from fromInspireMany. Returns { fields: fresh metadata to store,
+// changes: [human-readable strings] }.
+export function checkPaper(p, entries, inspire) {
   const changes = [];
   const fresh = {};
   const ax = entries.get(p.id);
-  const ins = await fromInspire(p.id).catch(() => null);
+  const ins = inspire.get(p.id) || null;
 
   if (ax) {
     if (ax.version && p.version && ax.version > p.version) changes.push(`New arXiv version: v${ax.version} (you saved v${p.version})`);

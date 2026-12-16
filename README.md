@@ -105,6 +105,7 @@ browser and go up at the next sync. Deleted papers are kept as small
 | `js/sources.js` | fetching metadata from INSPIRE / arXiv relay / Semantic Scholar |
 | `js/parse.js` | recognising arXiv links and IDs in pasted text |
 | `js/storage.js` | browser storage, GitHub file read/write, merging |
+| `vendor/katex/` | KaTeX 0.16.11 (maths rendering), a copy so no outside script runs on the page |
 | `worker/` | the arXiv relay (Cloudflare Worker) and its setup |
 
 Try changes locally before pushing:
@@ -128,7 +129,23 @@ minute or two (browsers may keep the old page for up to 10 minutes).
 - **arXiv** — paper metadata and versions (abstract pages, through your relay).
 - **INSPIRE** (inspirehep.net) — journal, DOI, citations; main source if there's no relay.
 - **Semantic Scholar** — last-resort fallback.
-- **jsDelivr** — serves KaTeX for maths rendering. If it's unreachable, the
-  maths shows as raw `$…$` text but everything else works.
 - **GitHub** — hosting the page and storing your list.
 - **Cloudflare** — runs the arXiv relay (free plan).
+
+## Storage and sync details
+
+- This browser keeps its copy in IndexedDB (room for thousands of papers);
+  settings and the token stay in localStorage. Other open tabs of the app
+  pick up changes from each other.
+- Changes go to GitHub about 5 s after the last edit (several quick edits
+  become one commit), and right away when you leave the tab. Unchanged files
+  aren't downloaded again (GitHub answers "not modified").
+- Each paper carries a change time; when two devices edited the same paper,
+  the later change wins, except notes, which are merged on their own time.
+  Change times always move forward, so a device with a wrong clock can't
+  override newer edits.
+- Undo only reverses what the action changed (list, archive, deletion);
+  notes written since are kept.
+- **Safari**: it deletes a site's stored data (including the token) if you
+  don't open the site for 7 days. Your list is safe on GitHub; just enter the
+  token again. On iPhone, "Add to Home Screen" avoids this.

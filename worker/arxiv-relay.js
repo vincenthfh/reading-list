@@ -10,21 +10,28 @@
 // date and the version list.
 
 const MAX_IDS = 40; // Cloudflare's free plan allows 50 outgoing requests per call
+const AT_ONCE = 2;  // pages fetched in parallel: gentle on arXiv
+
+// Only these pages may use the relay (add yours if the app moves).
+const ALLOWED = ['https://vincenthfh.github.io', 'http://localhost:8765'];
 
 export default {
   async fetch(request) {
+    const origin = request.headers.get('Origin');
+    if (!ALLOWED.includes(origin)) return new Response('Not allowed', { status: 403 });
     const ids = (new URL(request.url).searchParams.get('id_list') || '')
       .split(',').map(s => s.trim()).filter(s => /^[\w.\/-]+$/.test(s)).slice(0, MAX_IDS);
     const entries = [];
-    for (let i = 0; i < ids.length; i += 10) { // 10 at a time
-      entries.push(...await Promise.all(ids.slice(i, i + 10).map(entryFor)));
+    for (let i = 0; i < ids.length; i += AT_ONCE) {
+      entries.push(...await Promise.all(ids.slice(i, i + AT_ONCE).map(entryFor)));
     }
     const feed = '<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
       + entries.filter(Boolean).join('\n') + '\n</feed>\n';
     return new Response(feed, {
       headers: {
         'Content-Type': 'application/atom+xml; charset=utf-8',
-        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Origin': origin,
+        Vary: 'Origin',
       },
     });
   },
