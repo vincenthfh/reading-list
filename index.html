@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=20261216142516">
-  <script type="module" src="js/main.js?v=20261216142516"></script>
+  <link rel="stylesheet" href="style.css?v=20261216142905">
+  <script type="module" src="js/main.js?v=20261216142905"></script>
 </head>
 <body>
   <header>
@@ -16,11 +16,10 @@
     <input id="search" type="search" placeholder="Search title, author, abstract, notes…" autocomplete="off">
     <button id="show-updated" class="chip" hidden title="Show only papers with news from the last update check"></button>
     <button id="check-updates" title="Re-check every paper on arXiv (if a relay is set) and INSPIRE">Check for updates</button>
-    <span id="sync-status" class="sync"></span>
+    <button id="sync-status" class="sync link" title="Set up GitHub sync to use the list on other devices"></button>
     <button id="open-settings" title="Settings">⚙︎</button>
   </header>
 
-  <div id="messages"></div>
 
   <main id="board">
     <section class="column" data-status="toread">
@@ -46,6 +45,9 @@
 
   <footer><button id="toggle-archive" class="link"></button></footer>
 
+  <div id="toast" role="status" hidden><span></span><button class="link"></button></div>
+  <div id="backdrop" hidden></div>
+
   <aside id="detail" hidden>
     <div class="detail-top">
       <select id="d-status" aria-label="List">
@@ -56,7 +58,6 @@
       </select>
       <span>
         <button id="d-archive">Archive</button>
-        <button id="d-delete" class="danger">Delete</button>
         <button id="d-close" title="Close (Esc)">✕</button>
       </span>
     </div>
@@ -75,6 +76,7 @@
     <textarea id="d-notes" rows="6" placeholder="Notes"></textarea>
     <div class="detail-bottom">
       <button id="d-refresh">Re-fetch details</button>
+      <button id="d-delete" class="link danger">Delete paper…</button>
     </div>
   </aside>
 

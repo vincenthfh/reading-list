@@ -1,6 +1,6 @@
-import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216142516';
-import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216142516';
-import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216142516';
+import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216142905';
+import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216142905';
+import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216142905';
 
 // The three lists. To add a list, add it here and a <section> in index.html.
 const STATUSES = ['toread', 'reading', 'done'];
@@ -32,11 +32,19 @@ function btn(text, onClick, title) {
   b.onclick = e => { e.stopPropagation(); onClick(); };
   return b;
 }
-function message(text, isError = false) {
-  const m = el('div', 'msg' + (isError ? ' error' : ''), text);
-  $('#messages').prepend(m);
-  typeset(m);
-  setTimeout(() => m.remove(), isError ? 12000 : 5000);
+// One short message at the bottom of the screen, optionally with a button (e.g. Undo).
+let toastTimer = null;
+function message(text, isError = false, action = null) {
+  const t = $('#toast');
+  t.classList.toggle('error', isError);
+  t.querySelector('span').textContent = text;
+  typeset(t.querySelector('span'));
+  const b = t.querySelector('button');
+  b.hidden = !action;
+  if (action) { b.textContent = action.label; b.onclick = () => { t.hidden = true; action.run(); }; }
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, isError ? 10000 : action ? 6000 : 4000);
 }
 function setStatus(text, isError = false) {
   const s = $('#sync-status');
@@ -71,7 +79,8 @@ function archive(id) {
   const p = lib.papers[id];
   if (p.status === 'archived') return;
   update(id, { status: 'archived', prevStatus: p.status, moved: Date.now() });
-  message(`Archived: ${p.title}`);
+  if (selected === id) closeDetail();
+  message(`Archived: ${p.title}`, false, { label: 'Undo', run: () => restore(id) });
 }
 const restore = id => move(id, lib.papers[id].prevStatus || 'done');
 
@@ -184,8 +193,9 @@ function card(p) {
   const moves = el('span', 'moves');
   const extra = el('span', 'extra');
   extra.append(
-    p.status === 'archived' ? btn('Restore', () => restore(p.id), `Back to ${LABEL[p.prevStatus] || 'Done'}`) : btn('Archive', () => archive(p.id), 'Keep it, off the board'),
-    btn('Delete', () => deletePaper(p.id), 'Delete for good'),
+    ...(p.status === 'archived'
+      ? [btn('Restore', () => restore(p.id), `Back to ${LABEL[p.prevStatus] || 'Done'}`), btn('Delete', () => deletePaper(p.id), 'Delete for good')]
+      : [btn('Archive', () => archive(p.id), 'Keep it, off the board')]),
   );
   moves.append(extra);
   const i = STATUSES.indexOf(p.status);
@@ -209,7 +219,8 @@ function render() {
   const archived = papers().filter(p => p.status === 'archived').sort((a, b) => (b.moved || 0) - (a.moved || 0));
   $('#board').hidden = showArchive;
   $('#archive').hidden = !showArchive;
-  $('#toggle-archive').textContent = showArchive ? '← Back to board' : `Archived papers (${archived.length})`;
+  $('#toggle-archive').textContent = `Archived papers (${archived.length})`;
+  $('footer').hidden = showArchive;
   if (showArchive) {
     const shown = archived.filter(p => terms.every(t => haystack(p).includes(t)));
     $('#archive .count').textContent = terms.length ? `${shown.length}/${archived.length}` : archived.length;
@@ -255,8 +266,15 @@ for (const col of document.querySelectorAll('.column')) {
 }
 
 // ---------- side panel ----------
-function openDetail(id) { selected = id; $('#detail').hidden = false; renderDetail(); render(); }
-function closeDetail() { selected = null; $('#detail').hidden = true; render(); }
+function openDetail(id) { selected = id; showPanel(true); renderDetail(); render(); }
+function closeDetail() { selected = null; showPanel(false); render(); }
+// Wide screens make room for the panel; narrower ones dim the board (click it to close).
+function showPanel(open) {
+  $('#detail').hidden = !open;
+  $('#backdrop').hidden = !open;
+  document.body.classList.toggle('panel-open', open);
+}
+$('#backdrop').onclick = closeDetail;
 
 function renderDetail() {
   if (!selected) return;
@@ -334,6 +352,7 @@ $('#check-updates').onclick = async () => {
 // ---------- settings ----------
 const form = $('#settings form');
 const FIELDS = ['owner', 'repo', 'path', 'branch', 'token', 'relay'];
+$('#sync-status').onclick = () => $('#open-settings').click();
 $('#open-settings').onclick = () => {
   for (const f of FIELDS) form.elements[f].value = settings[f] || '';
   $('#settings').showModal();
@@ -370,7 +389,7 @@ $('#import').onchange = async e => {
 // ---------- GitHub sync ----------
 // Every save: pull the file, merge (newest change per paper wins), push.
 let syncTimer = null, syncing = false;
-const LOCAL_ONLY = 'Not synced: no token in ⚙︎';
+const LOCAL_ONLY = 'Saved in this browser only';
 
 function scheduleSync() {
   if (!gh.configured) { setStatus(LOCAL_ONLY); return; }
@@ -395,7 +414,7 @@ async function sync() {
     if (!done) scheduleSync();
   } catch (e) {
     console.error(e);
-    setStatus(`Not synced (${e.message}) — saved in this browser`, true);
+    setStatus(`Not synced: ${e.message}`, true);
   }
   syncing = false;
 }
