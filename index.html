@@ -15,6 +15,7 @@
     <h1>arXiv Reading List</h1>
     <input id="search" type="search" placeholder="Search title, author, abstract, notes…" autocomplete="off">
     <button id="show-updated" class="chip" hidden title="Show only papers with news from the last update check"></button>
+    <button id="toggle-archive" title="Archived papers (you can also drag a card here)">Archive</button>
     <button id="check-updates" title="Re-check every paper on arXiv (if a relay is set) and INSPIRE">Check for updates</button>
     <span id="sync-status" class="sync"></span>
     <button id="open-settings" title="Settings">⚙︎</button>
@@ -35,12 +36,21 @@
     <section class="column" data-status="done"><h2>Done <span class="count"></span></h2><div class="cards"></div></section>
   </main>
 
+  <main id="archive" hidden>
+    <div class="archive-head">
+      <h2>Archive <span class="count"></span></h2>
+      <span class="hint">Kept with their notes, off the board. Search works here too.</span>
+    </div>
+    <div class="cards"></div>
+  </main>
+
   <aside id="detail" hidden>
     <div class="detail-top">
       <select id="d-status" aria-label="List">
         <option value="toread">To read</option>
         <option value="reading">Reading</option>
         <option value="done">Done</option>
+        <option value="archived">Archive</option>
       </select>
       <button id="d-close" title="Close (Esc)">✕</button>
     </div>
@@ -59,7 +69,10 @@
     <textarea id="d-notes" rows="6" placeholder="Your notes (saved automatically, searchable)"></textarea>
     <div class="detail-bottom">
       <button id="d-refresh">Re-fetch details</button>
-      <button id="d-delete" class="danger">Delete</button>
+      <span>
+        <button id="d-archive"></button>
+        <button id="d-delete" class="danger">Delete</button>
+      </span>
     </div>
   </aside>
 

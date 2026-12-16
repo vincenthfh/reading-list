@@ -17,6 +17,11 @@ Plain HTML/CSS/JavaScript: no build step, no frameworks, no paid services.
   the app uses INSPIRE (which can lag a day or more) and then Semantic Scholar.
 - **Move papers:** drag between columns, use the ← → buttons, or the menu at
   the top of the side panel.
+- **Archive / delete:** point at a card for 🗄 (archive) and 🗑 (delete), or use
+  the buttons at the bottom of the side panel. You can also drag a card onto
+  **Archive** in the header. Archived papers keep their notes; open
+  **Archive (N)** to see them and **Restore** puts one back in the list it
+  came from. Archived papers are skipped by "Check for updates".
 - **Search:** matches title, authors, abstract, notes, journal and arXiv ID.
 - **Check for updates:** re-checks every paper. Changed papers get a yellow
   *updated* badge, and an **N updated** button appears at the top to show only

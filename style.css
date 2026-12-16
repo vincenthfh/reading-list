@@ -57,6 +57,17 @@ header h1 { font-size: 18px; margin: 0 8px 0 0; }
 .card .badges span { margin-right: 6px; }
 .badge-alert { background: var(--alert-bg); border: 1px solid var(--alert-line); border-radius: 4px; padding: 0 5px; color: var(--text); }
 .card .moves button { padding: 0 7px; font-size: 12px; }
+/* archive/delete buttons appear when the pointer is over a card */
+.card .extra { visibility: hidden; margin-right: 6px; }
+.card:hover .extra, .card.selected .extra { visibility: visible; }
+@media (hover: none) { .card .extra { visibility: visible; } }
+#archive .card .extra { visibility: visible; }
+#toggle-archive.drop { outline: 2px dashed var(--accent); }
+#archive { padding: 6px 18px 30px; }
+.archive-head { display: flex; align-items: baseline; gap: 14px; }
+.archive-head h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 2px 4px 10px; }
+.archive-head .hint { color: var(--muted); font-size: 13px; }
+#archive .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .card.loading { opacity: .6; font-style: italic; }
 .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 18px 0; }
 

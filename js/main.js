@@ -4,7 +4,7 @@ import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, G
 
 // The three lists. To add a list, add it here and a <section> in index.html.
 const STATUSES = ['toread', 'reading', 'done'];
-const LABEL = { toread: 'To read', reading: 'Reading', done: 'Done' };
+const LABEL = { toread: 'To read', reading: 'Reading', done: 'Done', archived: 'Archive' };
 
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -12,7 +12,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let lib = loadLocal();
 let settings = loadSettings();
 let gh = new GitHubStore(settings);
-let onlyAlerts = false;    // "N updated" filter button
+let onlyAlerts = false;
+let showArchive = false;   // archive view instead of the board    // "N updated" filter button
 let selected = null;        // id of the paper open in the side panel
 const loading = new Set();  // ids being fetched right now
 
@@ -64,6 +65,23 @@ function update(id, fields) {
   persist();
 }
 const move = (id, status) => update(id, { status, moved: Date.now() });
+
+// Archive = off the board but kept (with notes); restore puts it back where it was.
+function archive(id) {
+  const p = lib.papers[id];
+  if (p.status === 'archived') return;
+  update(id, { status: 'archived', prevStatus: p.status, moved: Date.now() });
+  message(`Archived: ${p.title}`);
+}
+const restore = id => move(id, lib.papers[id].prevStatus || 'done');
+
+function deletePaper(id) {
+  const p = lib.papers[id];
+  if (!confirm(`Delete “${p.title}” and its notes for good?\n(Use Archive to keep it off the board instead.)`)) return;
+  lib.papers[id] = { id, deleted: true, updated: Date.now() };
+  if (selected === id) closeDetail();
+  persist();
+}
 
 function addPaper(id, meta) {
   const now = Date.now();
@@ -164,9 +182,15 @@ function card(p) {
   if (p.alerts?.length) badges.append(el('span', 'badge-alert', 'updated'));
   if (p.notes?.trim()) badges.append(el('span', '', '✎ notes'));
   const moves = el('span', 'moves');
+  const extra = el('span', 'extra');
+  extra.append(
+    p.status === 'archived' ? btn('Restore', () => restore(p.id), `Back to ${LABEL[p.prevStatus] || 'Done'}`) : btn('🗄', () => archive(p.id), 'Archive'),
+    btn('🗑', () => deletePaper(p.id), 'Delete'),
+  );
+  moves.append(extra);
   const i = STATUSES.indexOf(p.status);
   if (i > 0) moves.append(btn('←', () => move(p.id, STATUSES[i - 1]), `Move to ${LABEL[STATUSES[i - 1]]}`));
-  if (i < STATUSES.length - 1) moves.append(btn('→', () => move(p.id, STATUSES[i + 1]), `Move to ${LABEL[STATUSES[i + 1]]}`));
+  if (i >= 0 && i < STATUSES.length - 1) moves.append(btn('→', () => move(p.id, STATUSES[i + 1]), `Move to ${LABEL[STATUSES[i + 1]]}`));
   row.append(badges, moves);
   c.append(row);
 
@@ -181,6 +205,19 @@ function render() {
   const filtering = terms.length || onlyAlerts;
   const match = p => (!onlyAlerts || p.alerts?.length) && terms.every(t => haystack(p).includes(t));
 
+  // Archive view
+  const archived = papers().filter(p => p.status === 'archived').sort((a, b) => (b.moved || 0) - (a.moved || 0));
+  $('#board').hidden = showArchive;
+  $('#archive').hidden = !showArchive;
+  $('#toggle-archive').textContent = showArchive ? '← Back to board' : `Archive (${archived.length})`;
+  if (showArchive) {
+    const shown = archived.filter(p => terms.every(t => haystack(p).includes(t)));
+    $('#archive .count').textContent = terms.length ? `${shown.length}/${archived.length}` : archived.length;
+    $('#archive .cards').replaceChildren(...shown.map(card));
+    if (!shown.length) $('#archive .cards').append(el('div', 'empty', terms.length ? 'No matches' : 'Nothing archived yet'));
+    typeset($('#archive'));
+  }
+
   for (const status of STATUSES) {
     const col = $(`.column[data-status="${status}"]`);
     const all = papers().filter(p => p.status === status).sort((a, b) => (b.moved || 0) - (a.moved || 0));
@@ -193,7 +230,7 @@ function render() {
     if (!box.children.length) box.append(el('div', 'empty', filtering ? 'No matches' : 'Empty'));
   }
   // The "N updated" button only appears when some papers have unread news.
-  const nAlerts = papers().filter(p => p.alerts?.length).length;
+  const nAlerts = papers().filter(p => p.alerts?.length && p.status !== 'archived').length;
   if (!nAlerts) onlyAlerts = false;
   const b = $('#show-updated');
   b.hidden = !nAlerts;
@@ -227,6 +264,7 @@ function renderDetail() {
   if (!p || p.deleted) { selected = null; $('#detail').hidden = true; return; }
 
   $('#d-status').value = p.status;
+  $('#d-archive').textContent = p.status === 'archived' ? 'Restore to board' : 'Archive';
   $('#d-title').textContent = p.title;
   const extra = p.nAuthors - p.authors.length;
   $('#d-authors').textContent = p.authors.join(', ') + (extra > 0 ? ` and ${extra} more` : '');
@@ -247,7 +285,8 @@ function renderDetail() {
 }
 
 $('#d-close').onclick = closeDetail;
-$('#d-status').onchange = e => move(selected, e.target.value);
+$('#d-status').onchange = e => (e.target.value === 'archived' ? archive(selected) : move(selected, e.target.value));
+$('#d-archive').onclick = () => (lib.papers[selected].status === 'archived' ? restore(selected) : archive(selected));
 $('#d-dismiss').onclick = () => update(selected, { alerts: [] });
 $('#d-notes').oninput = e => {
   const p = lib.papers[selected];
@@ -255,13 +294,7 @@ $('#d-notes').oninput = e => {
   persist({ rerender: false });
 };
 $('#d-notes').onblur = render;
-$('#d-delete').onclick = () => {
-  const p = lib.papers[selected];
-  if (!confirm(`Delete “${p.title}” and its notes?`)) return;
-  lib.papers[selected] = { id: selected, deleted: true, updated: Date.now() };
-  closeDetail();
-  persist();
-};
+$('#d-delete').onclick = () => deletePaper(selected);
 $('#d-refresh').onclick = async () => {
   const n = await checkPapers([lib.papers[selected]]);
   message(n ? 'Found changes — see the yellow note.' : 'Details refreshed, no changes.');
@@ -287,10 +320,15 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#detail').hidden && !$('#settings').open) closeDetail();
 });
 $('#search').oninput = render;
+const archBtn = $('#toggle-archive');
+archBtn.onclick = () => { showArchive = !showArchive; render(); };
+archBtn.ondragover = e => { if (e.dataTransfer.types.includes('text/x-arxiv-id')) { e.preventDefault(); archBtn.classList.add('drop'); } };
+archBtn.ondragleave = () => archBtn.classList.remove('drop');
+archBtn.ondrop = e => { e.preventDefault(); archBtn.classList.remove('drop'); archive(e.dataTransfer.getData('text/x-arxiv-id')); };
 $('#show-updated').onclick = () => { onlyAlerts = !onlyAlerts; render(); };
 $('#check-updates').onclick = async () => {
   $('#check-updates').disabled = true;
-  const n = await checkPapers(papers());
+  const n = await checkPapers(papers().filter(p => p.status !== 'archived'));
   $('#check-updates').disabled = false;
   message(n ? `${n} paper(s) have news — click “${n} updated” at the top to see only those.` : 'No updates found.');
 };
