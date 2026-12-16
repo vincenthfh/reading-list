@@ -17,12 +17,21 @@ Plain HTML/CSS/JavaScript: no build step, no frameworks, no paid services.
   the app uses INSPIRE (which can lag a day or more) and then Semantic Scholar.
 - **Move papers:** drag between columns, use the ← → buttons, or the menu at
   the top of the side panel.
-- **Archive / delete:** point at a card for **Archive**, or use **Archive** at
-  the top of the side panel; a message at the bottom offers **Undo**. Archived
-  papers keep their notes; the **Archived papers (N)** link at the bottom of
-  the page shows them, with **Restore** and **Delete**. To delete a paper on
-  the board, use **Delete paper…** at the bottom of its side panel.
+- **Archive / delete:** point at a card for **Archive** and a trash icon, use
+  the side panel, or drag cards onto the **Archive** / **Delete** areas that
+  appear at the bottom while dragging. Every move, archive and delete shows a
+  message with **Undo** (also ⌘Z). Archived papers keep their notes; the
+  **Archived papers (N)** link at the bottom of the page shows them, with
+  **Restore** and **Delete permanently** (the only action that asks first).
   Archived papers are skipped by "Check for updates".
+- **Selecting several papers:** tick the small box at a card's top-left (it
+  shows on hover), ⌘-click a card, or Shift-click to select a range in a
+  column; **Select all** appears next to each list name. A bar at the bottom
+  then offers Move to / Archive / Delete. Dragging a selected card drags all
+  selected ones. Esc clears the selection.
+- **Keyboard** (on a focused card, or on the selection): Space select,
+  Enter open, `e` archive, Delete/Backspace delete, `1` `2` `3` move to
+  To read / Reading / Done, ⌘Z undo.
 - **Search:** matches title, authors, abstract, notes, journal and arXiv ID.
 - **Check for updates:** re-checks every paper. Changed papers get a yellow
   *updated* badge, and an **N updated** button appears at the top to show only

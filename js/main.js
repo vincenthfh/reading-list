@@ -1,6 +1,6 @@
-import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216143239';
-import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216143239';
-import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216143239';
+import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216144111';
+import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216144111';
+import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216144111';
 
 // The three lists. To add a list, add it here and a <section> in index.html.
 const STATUSES = ['toread', 'reading', 'done'];
@@ -13,8 +13,13 @@ let lib = loadLocal();
 let settings = loadSettings();
 let gh = new GitHubStore(settings);
 let onlyAlerts = false;
-let showArchive = false;   // archive view instead of the board    // "N updated" filter button
+let showArchive = false;   // archive view instead of the board
 let selected = null;        // id of the paper open in the side panel
+const picked = new Set();   // ids ticked with the card checkboxes (batch actions)
+let anchor = null;          // last ticked card, for Shift-click ranges
+const shownOrder = {};      // list -> ids in the order shown (set by render)
+let dragIds = [];           // cards being dragged
+let lastUndo = null;        // undoes the last action (toast button / Cmd-Z)
 const loading = new Set();  // ids being fetched right now
 
 const papers = () => Object.values(lib.papers).filter(p => !p.deleted);
@@ -44,7 +49,7 @@ function message(text, isError = false, action = null) {
   if (action) { b.textContent = action.label; b.onclick = () => { t.hidden = true; action.run(); }; }
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, isError ? 10000 : action ? 6000 : 4000);
+  toastTimer = setTimeout(() => { t.hidden = true; }, isError ? 10000 : action ? 8000 : 4000);
 }
 function setStatus(text, isError = false) {
   const s = $('#sync-status');
@@ -72,25 +77,67 @@ function update(id, fields) {
   lib.papers[id] = { ...lib.papers[id], ...fields, updated: Date.now() };
   persist();
 }
-const move = (id, status) => update(id, { status, moved: Date.now() });
-
-// Archive = off the board but kept (with notes); restore puts it back where it was.
-function archive(id) {
-  const p = lib.papers[id];
-  if (p.status === 'archived') return;
-  update(id, { status: 'archived', prevStatus: p.status, moved: Date.now() });
-  if (selected === id) closeDetail();
-  message(`Archived: ${p.title}`, false, { label: 'Undo', run: () => restore(id) });
-}
-const restore = id => move(id, lib.papers[id].prevStatus || 'done');
-
-function deletePaper(id) {
-  const p = lib.papers[id];
-  if (!confirm(`Delete “${p.title}” and its notes for good?\n(Use Archive to keep it off the board instead.)`)) return;
-  lib.papers[id] = { id, deleted: true, updated: Date.now() };
-  if (selected === id) closeDetail();
+// ---------- actions on one or many papers; each one can be undone ----------
+// `fn` returns the new version of a paper; `say(n, title)` the message text.
+function change(ids, fn, say) {
+  ids = ids.filter(id => lib.papers[id] && !lib.papers[id].deleted);
+  if (!ids.length) return;
+  const before = ids.map(id => lib.papers[id]);
+  const now = Date.now();
+  for (const id of ids) lib.papers[id] = { ...fn(lib.papers[id], now), updated: now };
+  for (const id of ids) picked.delete(id);
+  // Close the side panel if its paper was deleted, archived or restored (it left this view).
+  const was = before.find(p => p.id === selected), now_ = lib.papers[selected];
+  if (was && (now_.deleted || (now_.status === 'archived') !== (was.status === 'archived'))) closeDetail();
+  lastUndo = () => {
+    const t = Date.now();
+    for (const p of before) lib.papers[p.id] = { ...p, updated: t };
+    lastUndo = null;
+    persist();
+    message('Undone');
+  };
   persist();
+  message(say(ids.length, before[0].title), false, { label: 'Undo', run: () => lastUndo?.() });
 }
+const one = (n, title, verb, where = '') => (n === 1 ? `${verb}${where}: ${title}` : `${verb} ${n} papers${where}`);
+
+function moveTo(ids, status) {
+  ids = ids.filter(id => lib.papers[id]?.status !== status);
+  change(ids, (p, now) => ({ ...p, status, moved: now }), (n, t) => one(n, t, 'Moved', ` to ${LABEL[status]}`));
+}
+// Archive = off the board but kept (with notes); restore puts it back where it was.
+function archiveMany(ids) {
+  ids = ids.filter(id => lib.papers[id]?.status !== 'archived');
+  change(ids, (p, now) => ({ ...p, status: 'archived', prevStatus: p.status, moved: now }), (n, t) => one(n, t, 'Archived'));
+}
+function restoreMany(ids) {
+  change(ids, (p, now) => ({ ...p, status: p.prevStatus || 'done', moved: now }), (n, t) => one(n, t, 'Restored'));
+}
+function deleteMany(ids) {
+  change(ids, p => ({ id: p.id, deleted: true }), (n, t) => one(n, t, 'Deleted'));
+}
+// The one place with a confirmation: emptying papers out of the archive.
+function deletePermanently(ids) {
+  if (ids.length && confirm(ids.length === 1 ? `Delete “${lib.papers[ids[0]].title}” and its notes permanently?` : `Delete ${ids.length} papers and their notes permanently?`)) deleteMany(ids);
+}
+const move = (id, status) => moveTo([id], status);
+
+// ---------- selection (card checkboxes) ----------
+function togglePick(id) {
+  picked.has(id) ? picked.delete(id) : picked.add(id);
+  anchor = id;
+  render();
+}
+function pickRange(id) {
+  const status = lib.papers[id].status, order = shownOrder[status] || [];
+  if (!anchor || lib.papers[anchor]?.status !== status) return togglePick(id);
+  const [a, b] = [order.indexOf(anchor), order.indexOf(id)].sort((x, y) => x - y);
+  for (const x of order.slice(a, b + 1)) picked.add(x);
+  render();
+}
+function clearPicks() { picked.clear(); render(); }
+// What keyboard shortcuts act on: the selection, else the focused card.
+const targets = id => (picked.size ? [...picked] : id ? [id] : []);
 
 // `titles` collects what one paste added, so the message can sum it up.
 function addPaper(id, meta, titles) {
@@ -180,12 +227,22 @@ function authorLine(p) {
 }
 const haystack = p => [p.id, p.title, p.authors.join(' '), p.abstract, p.notes, p.journal].join(' ').toLowerCase();
 
+const TRASH = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 1h4l1 1h3v2H2V2h3zM3 5h10l-1 10H4z"/></svg>';
+
 function card(p) {
   const c = el('div', 'card');
   c.draggable = true;
+  c.tabIndex = 0;
   c.dataset.id = p.id;
   if (p.id === selected) c.classList.add('selected');
-  c.append(el('div', 't', p.title), el('div', 'a', authorLine(p)));
+  if (picked.has(p.id)) c.classList.add('picked');
+  const box = el('input', 'sel');
+  box.type = 'checkbox';
+  box.checked = picked.has(p.id);
+  box.title = 'Select (Shift-click: range)';
+  box.setAttribute('aria-label', `Select ${p.title}`);
+  box.onclick = e => { e.stopPropagation(); e.shiftKey ? pickRange(p.id) : togglePick(p.id); };
+  c.append(box, el('div', 't', p.title), el('div', 'a', authorLine(p)));
 
   const row = el('div', 'row');
   const badges = el('span', 'badges');
@@ -194,25 +251,45 @@ function card(p) {
   if (p.notes?.trim()) badges.append(el('span', '', '✎ notes'));
   const moves = el('span', 'moves');
   const extra = el('span', 'extra');
-  extra.append(
-    ...(p.status === 'archived'
-      ? [btn('Restore', () => restore(p.id), `Back to ${LABEL[p.prevStatus] || 'Done'}`), btn('Delete', () => deletePaper(p.id), 'Delete for good')]
-      : [btn('Archive', () => archive(p.id), 'Keep it, off the board')]),
-  );
+  extra.append(p.status === 'archived'
+    ? btn('Restore', () => restoreMany([p.id]), `Back to ${LABEL[p.prevStatus] || 'Done'}`)
+    : btn('Archive', () => archiveMany([p.id]), 'Keep it, off the board (e)'));
   moves.append(extra);
   const i = STATUSES.indexOf(p.status);
   if (i > 0) moves.append(btn('←', () => move(p.id, STATUSES[i - 1]), `Move to ${LABEL[STATUSES[i - 1]]}`));
   if (i >= 0 && i < STATUSES.length - 1) moves.append(btn('→', () => move(p.id, STATUSES[i + 1]), `Move to ${LABEL[STATUSES[i + 1]]}`));
+  const trash = btn('', () => (p.status === 'archived' ? deletePermanently([p.id]) : deleteMany([p.id])),
+                    p.status === 'archived' ? 'Delete permanently' : 'Delete (can be undone)');
+  trash.className = 'trash';
+  trash.innerHTML = TRASH;
+  moves.append(trash);
   row.append(badges, moves);
   c.append(row);
 
-  c.onclick = () => openDetail(p.id);
-  c.ondragstart = e => { e.dataTransfer.setData('text/x-arxiv-id', p.id); c.classList.add('dragging'); };
-  c.ondragend = () => c.classList.remove('dragging');
+  c.onclick = e => {
+    if (e.metaKey || e.ctrlKey) return togglePick(p.id);
+    if (e.shiftKey && picked.size) return pickRange(p.id);
+    openDetail(p.id);
+  };
+  // Dragging a ticked card drags all ticked cards.
+  c.ondragstart = e => {
+    dragIds = picked.has(p.id) ? [...picked] : [p.id];
+    e.dataTransfer.setData('text/x-arxiv-id', p.id);
+    e.dataTransfer.effectAllowed = 'move';
+    c.classList.add('dragging');
+    const n = dragIds.length > 1 ? ` ${dragIds.length} papers` : '';
+    setTimeout(() => { // changing the page during dragstart can cancel the drag
+      $('#drop-archive').textContent = (showArchive ? 'Restore' : 'Archive') + n;
+      $('#drop-delete').textContent = (showArchive ? 'Delete permanently' : 'Delete') + n;
+      document.body.classList.add('dragging-cards');
+    }, 0);
+  };
+  c.ondragend = () => { c.classList.remove('dragging'); document.body.classList.remove('dragging-cards'); dragIds = []; };
   return c;
 }
 
 function render() {
+  const focusId = document.activeElement?.closest?.('.card[data-id]')?.dataset.id;
   const terms = $('#search').value.toLowerCase().split(/\s+/).filter(Boolean);
   const filtering = terms.length || onlyAlerts;
   const match = p => (!onlyAlerts || p.alerts?.length) && terms.every(t => haystack(p).includes(t));
@@ -226,6 +303,7 @@ function render() {
   if (showArchive) {
     const shown = archived.filter(p => terms.every(t => haystack(p).includes(t)));
     $('#archive .count').textContent = terms.length ? `${shown.length}/${archived.length}` : archived.length;
+    shownOrder.archived = shown.map(p => p.id);
     $('#archive .cards').replaceChildren(...shown.map(card));
     if (!shown.length) $('#archive .cards').append(el('div', 'empty', terms.length ? 'No matches' : 'Nothing archived yet'));
     typeset($('#archive'));
@@ -239,6 +317,7 @@ function render() {
     const box = col.querySelector('.cards');
     box.replaceChildren();
     if (status === 'toread') for (const id of loading) box.append(el('div', 'card loading', `Fetching ${id}…`));
+    shownOrder[status] = shown.map(p => p.id);
     for (const p of shown) box.append(card(p));
     if (!box.children.length) box.append(el('div', 'empty', filtering ? 'No matches' : 'Empty'));
   }
@@ -249,12 +328,25 @@ function render() {
   b.hidden = !nAlerts;
   b.setAttribute('aria-pressed', onlyAlerts);
   b.textContent = onlyAlerts ? `Showing ${nAlerts} updated ✕` : `${nAlerts} updated`;
+
+  // Selection: keep only cards shown in the current view, then the action bar.
+  const visible = new Set(showArchive ? shownOrder.archived : STATUSES.flatMap(s => shownOrder[s] || []));
+  for (const id of picked) if (!visible.has(id)) picked.delete(id);
+  document.body.classList.toggle('selecting', picked.size > 0);
+  $('#actionbar').hidden = !picked.size;
+  $('#ab-count').textContent = `${picked.size} selected`;
+  $('#ab-board').hidden = showArchive;
+  $('#ab-restore').hidden = !showArchive;
+  $('#ab-delete').textContent = showArchive ? 'Delete permanently' : 'Delete';
+  $('#ab-move').value = '';
+
   typeset($('#board'));
+  if (focusId) document.querySelector(`.card[data-id="${CSS.escape(focusId)}"]`)?.focus({ preventScroll: true });
 }
 
 for (const col of document.querySelectorAll('.column')) {
   col.ondragover = e => {
-    if (!e.dataTransfer.types.includes('text/x-arxiv-id')) return;
+    if (!dragIds.length) return;
     e.preventDefault();
     col.classList.add('drop');
   };
@@ -262,10 +354,35 @@ for (const col of document.querySelectorAll('.column')) {
   col.ondrop = e => {
     e.preventDefault();
     col.classList.remove('drop');
-    const id = e.dataTransfer.getData('text/x-arxiv-id');
-    if (id && lib.papers[id]?.status !== col.dataset.status) move(id, col.dataset.status);
+    moveTo(dragIds, col.dataset.status);
   };
+  // "Select all" next to each list name (shown while something is selected)
+  const all = btn('Select all', () => { for (const id of shownOrder[col.dataset.status] || []) picked.add(id); render(); });
+  all.className = 'link selall';
+  col.querySelector('h2').append(all);
 }
+{
+  const all = btn('Select all', () => { for (const id of shownOrder.archived || []) picked.add(id); render(); });
+  all.className = 'link selall';
+  $('#archive h2').append(all);
+}
+
+// Drop zones at the bottom while dragging
+for (const [zone, act] of [['#drop-archive', ids => (showArchive ? restoreMany(ids) : archiveMany(ids))],
+                           ['#drop-delete', ids => (showArchive ? deletePermanently(ids) : deleteMany(ids))]]) {
+  const z = $(zone);
+  z.ondragover = e => { if (dragIds.length) { e.preventDefault(); z.classList.add('over'); } };
+  z.ondragleave = () => z.classList.remove('over');
+  z.ondrop = e => { e.preventDefault(); z.classList.remove('over'); act([...dragIds]); };
+}
+
+// Action bar for selected cards
+for (const b of document.querySelectorAll('#ab-board [data-move]')) b.onclick = () => moveTo([...picked], b.dataset.move);
+$('#ab-move').onchange = e => e.target.value && moveTo([...picked], e.target.value);
+$('#ab-archive').onclick = () => archiveMany([...picked]);
+$('#ab-restore').onclick = () => restoreMany([...picked]);
+$('#ab-delete').onclick = () => (showArchive ? deletePermanently([...picked]) : deleteMany([...picked]));
+$('#ab-clear').onclick = clearPicks;
 
 // ---------- side panel ----------
 function openDetail(id) { selected = id; showPanel(true); renderDetail(); render(); }
@@ -305,8 +422,8 @@ function renderDetail() {
 }
 
 $('#d-close').onclick = closeDetail;
-$('#d-status').onchange = e => (e.target.value === 'archived' ? archive(selected) : move(selected, e.target.value));
-$('#d-archive').onclick = () => (lib.papers[selected].status === 'archived' ? restore(selected) : archive(selected));
+$('#d-status').onchange = e => (e.target.value === 'archived' ? archiveMany([selected]) : move(selected, e.target.value));
+$('#d-archive').onclick = () => (lib.papers[selected].status === 'archived' ? restoreMany([selected]) : archiveMany([selected]));
 $('#d-dismiss').onclick = () => update(selected, { alerts: [] });
 $('#d-notes').oninput = e => {
   const p = lib.papers[selected];
@@ -314,7 +431,7 @@ $('#d-notes').oninput = e => {
   persist({ rerender: false });
 };
 $('#d-notes').onblur = render;
-$('#d-delete').onclick = () => deletePaper(selected);
+$('#d-delete').onclick = () => (lib.papers[selected].status === 'archived' ? deletePermanently([selected]) : deleteMany([selected]));
 $('#d-refresh').onclick = async () => {
   const n = await checkPapers([lib.papers[selected]]);
   message(n ? 'Found changes — see the yellow note.' : 'Details refreshed, no changes.');
@@ -336,13 +453,34 @@ document.addEventListener('paste', e => {
   const text = e.clipboardData.getData('text');
   if (parseArxivIds(text).length) { e.preventDefault(); addFromText(text); }
 });
+// Keyboard: Esc closes the panel / clears the selection; Cmd-Z undoes. On a focused card
+// (or the selection): Space select, Enter open, e archive, Delete/Backspace delete, 1-3 move.
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('#detail').hidden && !$('#settings').open) closeDetail();
+  if ($('#settings').open) return;
+  if (e.key === 'Escape') {
+    if (!$('#detail').hidden) closeDetail();
+    else if (picked.size) clearPicks();
+    return;
+  }
+  if (e.target.closest?.('input:not(.sel), textarea, select')) return; // typing
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+    if (lastUndo) { e.preventDefault(); lastUndo(); }
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const focusId = document.activeElement?.closest?.('.card[data-id]')?.dataset.id;
+  const ids = targets(focusId);
+  if (!ids.length) return;
+  if (e.key === ' ' && focusId) { e.preventDefault(); togglePick(focusId); }
+  else if (e.key === 'Enter' && focusId) { e.preventDefault(); openDetail(focusId); }
+  else if (e.key === 'e') showArchive ? restoreMany(ids) : archiveMany(ids);
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); showArchive ? deletePermanently(ids) : deleteMany(ids); }
+  else if (['1', '2', '3'].includes(e.key) && !showArchive) moveTo(ids, STATUSES[+e.key - 1]);
 });
 $('#search').oninput = render;
 const archBtn = $('#toggle-archive');
-archBtn.onclick = () => { showArchive = !showArchive; render(); scrollTo(0, 0); };
-$('#leave-archive').onclick = () => { showArchive = false; render(); };
+archBtn.onclick = () => { showArchive = !showArchive; picked.clear(); render(); scrollTo(0, 0); };
+$('#leave-archive').onclick = () => { showArchive = false; picked.clear(); render(); };
 $('#show-updated').onclick = () => { onlyAlerts = !onlyAlerts; render(); };
 $('#check-updates').onclick = async () => {
   $('#check-updates').disabled = true;

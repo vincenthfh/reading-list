@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=20261216143239">
-  <script type="module" src="js/main.js?v=20261216143239"></script>
+  <link rel="stylesheet" href="style.css?v=20261216144111">
+  <script type="module" src="js/main.js?v=20261216144111"></script>
 </head>
 <body>
   <header>
@@ -45,6 +45,26 @@
 
   <footer><button id="toggle-archive" class="link"></button></footer>
 
+  <!-- shown while cards are selected -->
+  <div id="actionbar" hidden>
+    <strong id="ab-count"></strong>
+    <span id="ab-board">
+      <span class="ab-moves">Move to:
+        <button data-move="toread">To read</button><button data-move="reading">Reading</button><button data-move="done">Done</button>
+      </span>
+      <select id="ab-move" aria-label="Move to"><option value="">Move to…</option><option value="toread">To read</option><option value="reading">Reading</option><option value="done">Done</option></select>
+      <button id="ab-archive">Archive</button>
+    </span>
+    <button id="ab-restore">Restore</button>
+    <span class="ab-right">
+      <button id="ab-delete" class="danger">Delete</button>
+      <button id="ab-clear" title="Clear selection (Esc)">✕</button>
+    </span>
+  </div>
+
+  <!-- drop zones, shown while dragging a card -->
+  <div id="dropbar"><div id="drop-archive" class="zone">Archive</div><div id="drop-delete" class="zone del">Delete</div></div>
+
   <div id="toast" role="status" hidden><span></span><button class="link"></button></div>
   <div id="backdrop" hidden></div>
 
@@ -76,7 +96,7 @@
     <textarea id="d-notes" rows="6" placeholder="Notes"></textarea>
     <div class="detail-bottom">
       <button id="d-refresh">Re-fetch details</button>
-      <button id="d-delete" class="link danger">Delete paper…</button>
+      <button id="d-delete" class="link danger">Delete paper</button>
     </div>
   </aside>
 

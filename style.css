@@ -51,6 +51,40 @@ header > .sync, header > #search { flex-shrink: 1; }
 #toast .link { color: inherit; font-weight: 600; font-size: 14px; }
 #backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.18); z-index: 9; }
 
+/* selection: checkbox on the card's top-left corner (hover, or always once anything is selected) */
+.sel { position: absolute; top: 9px; left: -8px; width: 16px; height: 16px; margin: 0; padding: 0; visibility: hidden; cursor: pointer; accent-color: var(--accent); }
+.card:hover .sel, .card:focus-within .sel, body.selecting .sel { visibility: visible; }
+@media (hover: none) { .sel { visibility: visible; } }
+.card.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+body.selecting .card .moves { display: none; }
+.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.selall { display: none; margin-left: 8px; text-transform: none; letter-spacing: 0; }
+body.selecting .selall { display: inline; }
+.card .trash { margin-left: 10px; color: var(--muted); border-color: transparent; background: none; padding: 0 5px; vertical-align: middle; }
+.card .trash:hover { color: var(--accent); border-color: var(--line); }
+.card .trash { visibility: hidden; }
+.card:hover .trash, .card:focus-within .trash, #archive .card .trash { visibility: visible; }
+
+#actionbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  padding: 10px 18px; background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -2px 10px rgba(0,0,0,.08);
+}
+#actionbar #ab-board { display: flex; gap: 12px; align-items: center; }
+#actionbar .ab-moves button + button { margin-left: 4px; }
+#actionbar .ab-right { margin-left: auto; display: flex; gap: 18px; }
+#ab-move { display: none; }
+body.selecting { padding-bottom: 64px; }
+body.selecting footer { visibility: hidden; }
+body.selecting #toast { bottom: 76px; }
+
+#dropbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: none; gap: 14px; padding: 12px 18px; background: var(--bg); border-top: 1px solid var(--line); }
+body.dragging-cards #dropbar { display: flex; }
+body.dragging-cards #toast { display: none; }
+#dropbar .zone { flex: 1; text-align: center; padding: 18px; border: 2px dashed var(--line); border-radius: 10px; color: var(--muted); font-weight: 600; }
+#dropbar .zone.del { border-color: var(--accent); color: var(--accent); }
+#dropbar .zone.over { background: var(--col); color: var(--text); border-style: solid; }
+#dropbar .zone.del.over { background: var(--accent); color: #fff; }
+
 #board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 6px 18px 30px; align-items: start; }
 .column { background: var(--col); border-radius: 10px; padding: 10px; min-height: 200px; }
 .column.drop { outline: 2px dashed var(--accent); }
@@ -140,4 +174,11 @@ fieldset label.button { display: inline-block; color: var(--text); margin: 0 0 0
   .card .moves button { min-height: 36px; min-width: 40px; }
   .card .moves { display: flex; gap: 8px; }
   #board .card .extra { display: none; }
+  .card .trash { display: none; }
+  .sel { width: 22px; height: 22px; left: -6px; }
+  .card { padding-left: 24px; }
+  #actionbar { padding: 8px 10px; }
+  #actionbar button, #ab-move { min-height: 44px; }
+  .ab-moves { display: none; }
+  #ab-move { display: inline-block; }
 }
