@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>arXiv Reading List</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header>
+    <h1>arXiv Reading List</h1>
+    <input id="search" type="search" placeholder="Search title, author, abstract, notes…" autocomplete="off">
+    <label class="toggle"><input id="only-alerts" type="checkbox"> Updates only</label>
+    <button id="check-updates" title="Re-check every paper on arXiv (if a relay is set) and INSPIRE">Check for updates</button>
+    <span id="sync-status" class="sync"></span>
+    <button id="open-settings" title="Settings">⚙︎</button>
+  </header>
+
+  <form id="add-form">
+    <textarea id="add-input" rows="1" placeholder="Paste arXiv links or IDs — one or several (you can also just paste anywhere on the page)"></textarea>
+    <button type="submit">Add</button>
+  </form>
+  <div id="messages"></div>
+
+  <main id="board">
+    <section class="column" data-status="toread"><h2>To read <span class="count"></span></h2><div class="cards"></div></section>
+    <section class="column" data-status="reading"><h2>Reading <span class="count"></span></h2><div class="cards"></div></section>
+    <section class="column" data-status="done"><h2>Done <span class="count"></span></h2><div class="cards"></div></section>
+  </main>
+
+  <aside id="detail" hidden>
+    <div class="detail-top">
+      <select id="d-status" aria-label="List">
+        <option value="toread">To read</option>
+        <option value="reading">Reading</option>
+        <option value="done">Done</option>
+      </select>
+      <button id="d-close" title="Close (Esc)">✕</button>
+    </div>
+    <div id="d-alert" class="alert" hidden><span></span><button id="d-dismiss">Dismiss</button></div>
+    <h2 id="d-title"></h2>
+    <p id="d-authors" class="authors"></p>
+    <p id="d-meta" class="meta"></p>
+    <div class="links">
+      <a id="d-pdf" class="button primary" target="_blank" rel="noopener">Open PDF</a>
+      <a id="d-abs" class="button" target="_blank" rel="noopener">arXiv page</a>
+      <a id="d-inspire" class="button" target="_blank" rel="noopener">INSPIRE</a>
+    </div>
+    <h3>Abstract</h3>
+    <div id="d-abstract" class="abstract"></div>
+    <h3>Notes</h3>
+    <textarea id="d-notes" rows="6" placeholder="Your notes (saved automatically, searchable)"></textarea>
+    <div class="detail-bottom">
+      <button id="d-refresh">Re-fetch details</button>
+      <button id="d-delete" class="danger">Delete</button>
+    </div>
+  </aside>
+
+  <dialog id="settings">
+    <form method="dialog">
+      <h2>Settings</h2>
+      <fieldset>
+        <legend>Sync with GitHub</legend>
+        <p class="hint">Your list is saved as a JSON file in a GitHub repository (best: a private one), so every device sees the same list. Leave empty to keep the list in this browser only. See README for how to make a token.</p>
+        <label>Owner (your GitHub user name) <input name="owner" autocomplete="off"></label>
+        <label>Repository <input name="repo" placeholder="reading-list-data" autocomplete="off"></label>
+        <label>File path <input name="path" placeholder="library.json" autocomplete="off"></label>
+        <label>Branch (empty = default) <input name="branch" autocomplete="off"></label>
+        <label>Access token <input name="token" type="password" autocomplete="off"></label>
+      </fieldset>
+      <fieldset>
+        <legend>arXiv relay</legend>
+        <p class="hint">Fetches papers straight from arXiv (no INSPIRE delay) and enables version alerts. See worker/README.md. Leave empty to use INSPIRE only.</p>
+        <label>Relay URL <input name="relay" placeholder="https://arxiv-relay.yourname.workers.dev" autocomplete="off"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Backup</legend>
+        <button type="button" id="export">Download library.json</button>
+        <label class="button">Import JSON… <input type="file" id="import" accept="application/json" hidden></label>
+      </fieldset>
+      <div class="dialog-buttons">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
