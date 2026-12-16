@@ -96,7 +96,7 @@ export class GitHubStore {
     if (this.branch) body.branch = this.branch;
     const r = await fetch(this.fileUrl, { method: 'PUT', headers: this.headers, body: JSON.stringify(body) });
     if (r.status === 409 || r.status === 422) return false;
-    if (r.status === 403) throw new Error('the token can\'t write: give it Contents "Read and write"');
+    if (r.status === 403 || r.status === 404) throw new Error(`the token can't write to ${this.owner}/${this.repo}: check its repository access and Contents "Read and write"`);
     if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
     this.sha = (await r.json()).content.sha;
     return true;
