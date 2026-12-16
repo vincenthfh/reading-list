@@ -1,6 +1,6 @@
-import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216142905';
-import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216142905';
-import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216142905';
+import { parseArxivIds, absUrl, pdfUrl } from './parse.js?v=20261216143239';
+import { fromInspire, fromSemanticScholar, arxivEntries, inspireExtras, checkPaper } from './sources.js?v=20261216143239';
+import { loadLocal, saveLocal, loadSettings, saveSettings, merge, sameLibrary, GitHubStore } from './storage.js?v=20261216143239';
 
 // The three lists. To add a list, add it here and a <section> in index.html.
 const STATUSES = ['toread', 'reading', 'done'];
@@ -92,11 +92,13 @@ function deletePaper(id) {
   persist();
 }
 
-function addPaper(id, meta) {
+// `titles` collects what one paste added, so the message can sum it up.
+function addPaper(id, meta, titles) {
   const now = Date.now();
   lib.papers[id] = { id, ...meta, status: 'toread', notes: '', alerts: [], added: now, moved: now, updated: now };
   loading.delete(id);
-  message(`Added: ${meta.title}`);
+  titles.push(meta.title);
+  message(titles.length === 1 ? `Added: ${titles[0]}` : `Added ${titles.length} papers to To read`);
   persist();
 }
 
@@ -119,10 +121,10 @@ async function addFromText(text) {
     message(`arXiv didn't answer (${e.name === 'TimeoutError' ? 'too slow' : e.message}); using INSPIRE's data for now.`, true);
     return new Map();
   });
-  const added = new Set();
+  const added = new Set(), titles = [];
   await Promise.all(todo.map(async ({ id, version }) => {
     const ins = await fromInspire(id).catch(() => null);
-    if (ins && loading.has(id)) { addPaper(id, { ...ins, version }); added.add(id); }
+    if (ins && loading.has(id)) { addPaper(id, { ...ins, version }, titles); added.add(id); }
   }));
 
   const ax = await arxiv;
@@ -133,9 +135,9 @@ async function addFromText(text) {
       lib.papers[id] = { ...cur, ...a, ...inspireExtras(cur), updated: Date.now() };
       persist();
     } else if (a && !added.has(id)) {
-      addPaper(id, a);
+      addPaper(id, a, titles);
     } else if (!added.has(id)) {
-      try { addPaper(id, { ...(await fromSemanticScholar(id)), version }); }
+      try { addPaper(id, { ...(await fromSemanticScholar(id)), version }, titles); }
       catch { message(`Could not find ${id} on arXiv, INSPIRE or Semantic Scholar.`, true); }
     }
     loading.delete(id);
